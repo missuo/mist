@@ -5,6 +5,24 @@
     <description>Most recent updates for Mist</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.16</title>
+      <link>https://github.com/missuo/mist/releases/tag/v1.0.16</link>
+      <description><![CDATA[
+<h3>Fixed</h3>
+<ul>
+<li>JPEG uploads no longer fail silently when "Remove EXIF metadata from images" is on. The EXIF data is now stripped correctly and the upload proceeds ([#3](https://github.com/missuo/mist/issues/3)).</li>
+</ul>
+      ]]></description>
+      <sparkle:version>10016</sparkle:version>
+      <sparkle:shortVersionString>1.0.16</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 26 Nov 2026 07:52:48 GMT</pubDate>
+      <enclosure url="https://github.com/missuo/mist/releases/download/v1.0.16/Mist-1.0.16.zip"
+        sparkle:edSignature="NzVWqgIl4KWaX73xLav+xKAfSc6EGkE6Yh9GqNOMmNFlJP3saW8AmBm/7ZQLclstctXjlDjxTtgCjiuWex9gCg=="
+        length="2872188"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.0.15</title>
       <link>https://github.com/missuo/mist/releases/tag/v1.0.15</link>
       <description><![CDATA[

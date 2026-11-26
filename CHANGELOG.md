@@ -6,6 +6,12 @@ The release workflow embeds each release's section (matched by the `## <version>
 heading) into the Sparkle appcast, so it appears as formatted release notes in
 the in-app update dialog.
 
+## 1.0.16 - 2026-11-25
+
+### Fixed
+
+- JPEG uploads no longer fail silently when "Remove EXIF metadata from images" is on. The EXIF data is now stripped correctly and the upload proceeds ([#3](https://github.com/missuo/mist/issues/3)).
+
 ## 1.0.15 - 2026-07-16
 
 ### Added

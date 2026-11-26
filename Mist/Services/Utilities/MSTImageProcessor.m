@@ -152,7 +152,9 @@
     }
 
     if (shouldRemoveEXIF) {
-      properties[NSImageEXIFData] = [NSData data]; // Empty EXIF
+      // NSImageEXIFData expects an NSDictionary; passing NSData makes ImageIO
+      // throw NSInvalidArgumentException when encoding JPEG.
+      properties[NSImageEXIFData] = @{};
       NSLog(@"[Mist] AppKit Path: Removing EXIF data from image");
     }
 

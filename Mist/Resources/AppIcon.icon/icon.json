@@ -1,28 +1,80 @@
 {
-  "fill" : "automatic",
-  "groups" : [
-    {
-      "layers" : [
-        {
-          "glass" : false,
-          "image-name" : "AppIcon.svg",
-          "name" : "AppIcon"
-        }
-      ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
+  "fill": {
+    "linear-gradient": [
+      "display-p3:0.96471,0.97647,1.00000,1.00000",
+      "display-p3:0.78824,0.86275,1.00000,1.00000"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0.3,
+        "y": 0
       },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.5
+      "stop": {
+        "x": 0.7,
+        "y": 1
       }
     }
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "bubble-front.svg",
+          "name": "Front Bubble",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.15
+      },
+      "specular": true,
+      "lighting": "individual"
+    },
+    {
+      "layers": [
+        {
+          "image-name": "bubble-left.svg",
+          "name": "Left Bubble",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.45
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      },
+      "specular": true,
+      "lighting": "individual"
+    },
+    {
+      "layers": [
+        {
+          "image-name": "bubble-back.svg",
+          "name": "Back Bubble",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.4
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.44999999999999996
+      },
+      "specular": true,
+      "lighting": "individual"
+    }
   ],
-  "supported-platforms" : {
-    "circles" : [
-      "watchOS"
-    ],
-    "squares" : "shared"
+  "supported-platforms": {
+    "squares": "shared"
   }
 }

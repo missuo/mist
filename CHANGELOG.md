@@ -6,6 +6,27 @@ The release workflow embeds each release's section (matched by the `## <version>
 heading) into the Sparkle appcast, so it appears as formatted release notes in
 the in-app update dialog.
 
+## 1.1.0 - 2026-12-09
+
+### Added
+
+- `mist` command: upload files, standard input or the clipboard from the terminal and get the URLs printed (`mist upload`), with a choice of host, output format and JSON output. `mist hosts` and `mist history` list hosts and recent uploads. Homebrew installs the command; see docs/cli.md to link it manually.
+- MCP server (`mist mcp`) so AI agents such as Claude Code can upload files and content through your Mist hosts.
+- Uploads made from the command line or by agents appear in the History window right away, even while Mist is running.
+
+### Changed
+
+- New app icon: three overlapping glass bubbles, built for the macOS 26 Liquid Glass look and its light, dark, clear and tinted icon styles.
+- Redesigned menu bar: clicking the icon opens a popover where you can drop files, upload from the clipboard or disk, switch host and link format, and copy a recent upload with one click. The popover's power button quits Mist.
+- Redesigned Settings: one window with a sidebar listing your hosts, plus History, General and About. Add, import and export hosts from the sidebar.
+- "Check for Updates…" is now in Settings → General → Updates.
+
+### Fixed
+
+- Compressing iPhone HDR photos (HEIC or JPEG with an HDR gain map) no longer leaves them washed out, with colors that look covered by a gray film. Mist now re-encodes the photo as it is stored and keeps its gain map and color profile.
+- Compression no longer drops all but the first frame of animated GIFs; they upload unchanged.
+- "Remove EXIF metadata" alone no longer re-encodes JPEGs: metadata is removed without touching the pixels, and the photo keeps its orientation.
+
 ## 1.0.16 - 2026-11-25
 
 ### Fixed

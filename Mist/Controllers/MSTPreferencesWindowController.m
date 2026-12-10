@@ -5,6 +5,7 @@
 
 #import "MSTPreferencesWindowController.h"
 #import "MSTAboutViewController.h"
+#import "MSTAgentsViewController.h"
 #import "MSTConfigManager.h"
 #import "MSTConstants.h"
 #import "MSTDesignSystem.h"
@@ -21,6 +22,7 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
   MSTSidebarDestinationHost = 0,
   MSTSidebarDestinationHistory,
   MSTSidebarDestinationGeneral,
+  MSTSidebarDestinationAgents,
   MSTSidebarDestinationAbout
 };
 
@@ -220,11 +222,13 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
 
 @property(nonatomic, strong) MSTSidebarNavItemView *historyNavItem;
 @property(nonatomic, strong) MSTSidebarNavItemView *generalNavItem;
+@property(nonatomic, strong) MSTSidebarNavItemView *agentsNavItem;
 @property(nonatomic, strong) MSTSidebarNavItemView *aboutNavItem;
 
 @property(nonatomic, strong) MSTS3ConfigViewController *configVC;
 @property(nonatomic, strong) MSTHistoryViewController *historyVC;
 @property(nonatomic, strong) MSTGeneralViewController *generalVC;
+@property(nonatomic, strong) MSTAgentsViewController *agentsVC;
 @property(nonatomic, strong) MSTAboutViewController *aboutVC;
 
 @property(nonatomic, strong, nullable) NSViewController *activeVC;
@@ -283,6 +287,7 @@ static MSTPreferencesWindowController *_sharedController = nil;
   self.configVC.delegate = self;
   self.historyVC = [[MSTHistoryViewController alloc] init];
   self.generalVC = [[MSTGeneralViewController alloc] init];
+  self.agentsVC = [[MSTAgentsViewController alloc] init];
   self.aboutVC = [[MSTAboutViewController alloc] init];
 }
 
@@ -410,6 +415,13 @@ static MSTPreferencesWindowController *_sharedController = nil;
   self.generalNavItem.action = @selector(selectGeneralNav:);
   [self.sidebarView addSubview:self.generalNavItem];
 
+  self.agentsNavItem =
+      [[MSTSidebarNavItemView alloc] initWithTitle:@"AI Agents"
+                                        symbolName:@"sparkles"];
+  self.agentsNavItem.target = self;
+  self.agentsNavItem.action = @selector(selectAgentsNav:);
+  [self.sidebarView addSubview:self.agentsNavItem];
+
   self.aboutNavItem =
       [[MSTSidebarNavItemView alloc] initWithTitle:@"About"
                                         symbolName:@"info.circle"];
@@ -492,6 +504,16 @@ static MSTPreferencesWindowController *_sharedController = nil;
         constraintEqualToAnchor:self.sidebarView.trailingAnchor
                        constant:-10.0],
     [self.generalNavItem.bottomAnchor
+        constraintEqualToAnchor:self.agentsNavItem.topAnchor
+                       constant:-3.0],
+
+    [self.agentsNavItem.leadingAnchor
+        constraintEqualToAnchor:self.sidebarView.leadingAnchor
+                       constant:10.0],
+    [self.agentsNavItem.trailingAnchor
+        constraintEqualToAnchor:self.sidebarView.trailingAnchor
+                       constant:-10.0],
+    [self.agentsNavItem.bottomAnchor
         constraintEqualToAnchor:self.aboutNavItem.topAnchor
                        constant:-3.0],
 
@@ -593,6 +615,7 @@ static MSTPreferencesWindowController *_sharedController = nil;
       (destination == MSTSidebarDestinationHistory);
   self.generalNavItem.selectedItem =
       (destination == MSTSidebarDestinationGeneral);
+  self.agentsNavItem.selectedItem = (destination == MSTSidebarDestinationAgents);
   self.aboutNavItem.selectedItem = (destination == MSTSidebarDestinationAbout);
 
   NSViewController *targetVC = nil;
@@ -613,6 +636,11 @@ static MSTPreferencesWindowController *_sharedController = nil;
     self.selectedHostIdentifier = nil;
     [self syncHostTableSelectionToIdentifier:nil];
     targetVC = self.generalVC;
+    break;
+  case MSTSidebarDestinationAgents:
+    self.selectedHostIdentifier = nil;
+    [self syncHostTableSelectionToIdentifier:nil];
+    targetVC = self.agentsVC;
     break;
   case MSTSidebarDestinationAbout:
     self.selectedHostIdentifier = nil;
@@ -698,6 +726,10 @@ static MSTPreferencesWindowController *_sharedController = nil;
 
 - (void)selectGeneralNav:(id)sender {
   [self switchToDestination:MSTSidebarDestinationGeneral host:nil];
+}
+
+- (void)selectAgentsNav:(id)sender {
+  [self switchToDestination:MSTSidebarDestinationAgents host:nil];
 }
 
 - (void)selectAboutNav:(id)sender {

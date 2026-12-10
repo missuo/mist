@@ -6,6 +6,17 @@ The release workflow embeds each release's section (matched by the `## <version>
 heading) into the Sparkle appcast, so it appears as formatted release notes in
 the in-app update dialog.
 
+## Unreleased
+
+### Added
+
+- Settings → AI Agents: a setup prompt you can copy into Claude Code, Codex, Cursor or any MCP-capable agent so it connects to Mist by itself, one-click commands and JSON for each client, and whether the `mist` command is installed.
+
+### Changed
+
+- About shows the version alone. The build number shown after it was an internal value derived from the version (10100 for 1.1.0).
+- Updated Sparkle, the update framework, to 2.10.1.
+
 ## 1.1.0 - 2026-12-09
 
 ### Added

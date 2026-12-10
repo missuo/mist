@@ -86,7 +86,9 @@ mist history -n 5                         # recent uploads
 claude mcp add mist -- mist mcp
 ```
 
-Neither needs the menu bar app to be running. See
+Neither needs the menu bar app to be running. **Settings → AI Agents**
+has a setup prompt you can paste into any agent, plus copyable commands
+for Claude Code, Codex and JSON-configured clients. See
 [Command Line and MCP](docs/cli.md) for every option and client setup.
 
 The `mist://` URL scheme still uploads to your default host and copies

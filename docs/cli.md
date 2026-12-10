@@ -97,10 +97,21 @@ The upload tools take optional `host` and `format` arguments, like the CLI.
 Each call rereads Mist's settings, so hosts you add in the app are available
 without restarting the server.
 
+The quickest setup is **Settings → AI Agents** in Mist: copy the setup
+prompt into your agent and it registers the server itself. The same page has
+ready-made commands and JSON for the clients below, filled in with the path of
+your copy of Mist.
+
 ### Claude Code
 
 ```bash
 claude mcp add mist -- mist mcp
+```
+
+### Codex
+
+```bash
+codex mcp add mist -- mist mcp
 ```
 
 ### Claude Desktop and Other Clients

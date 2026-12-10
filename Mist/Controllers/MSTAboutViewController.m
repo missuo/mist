@@ -68,11 +68,9 @@
       [[NSBundle mainBundle]
           objectForInfoDictionaryKey:@"CFBundleShortVersionString"]
           ?: @"1.0";
-  NSString *build =
-      [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"]
-          ?: @"1";
-  self.versionDisplayString =
-      [NSString stringWithFormat:@"Version %@ (%@)", version, build];
+  // CFBundleVersion is derived from the version in release builds
+  // (1.1.0 -> 10100, so Sparkle can compare it), so it adds nothing here.
+  self.versionDisplayString = [NSString stringWithFormat:@"Version %@", version];
 
   self.versionPill =
       [MSTPillButton pillWithTitle:self.versionDisplayString

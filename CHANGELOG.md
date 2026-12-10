@@ -6,7 +6,7 @@ The release workflow embeds each release's section (matched by the `## <version>
 heading) into the Sparkle appcast, so it appears as formatted release notes in
 the in-app update dialog.
 
-## Unreleased
+## 1.1.1 - 2026-12-09
 
 ### Added
 

@@ -15,6 +15,23 @@ NSString * const MSTUploadHistoryDidChangeNotification = @"MSTUploadHistoryDidCh
 static NSString * const kHistoryKey = @"uploadHistory";
 static const NSUInteger kMaxHistoryItems = 500;
 
+// Posted across processes (app, `mist` CLI, MCP server) after any of them
+// writes the history, so the others can reload instead of overwriting it.
+static NSString * const kHistoryDarwinNotification = @"nz.owo.Mist.uploadHistoryDidChange";
+
+static void MSTHistoryDarwinNotificationCallback(CFNotificationCenterRef center,
+                                                 void *observer,
+                                                 CFNotificationName name,
+                                                 const void *object,
+                                                 CFDictionaryRef userInfo) {
+  MSTUploadHistoryManager *manager = (__bridge MSTUploadHistoryManager *)observer;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [manager loadHistory];
+    [[NSNotificationCenter defaultCenter] postNotificationName:MSTUploadHistoryDidChangeNotification
+                                                        object:manager];
+  });
+}
+
 @interface MSTUploadHistoryManager ()
 
 @property (nonatomic, strong) NSMutableArray<MSTUploadHistoryItem *> *mutableHistoryItems;
@@ -41,6 +58,15 @@ static const NSUInteger kMaxHistoryItems = 500;
     _userDefaults = sharedDefaults ?: [NSUserDefaults standardUserDefaults];
     _mutableHistoryItems = [NSMutableArray array];
     [self loadHistory];
+
+    // The manager is a process-lifetime singleton, so the observer is never
+    // removed.
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+                                    (__bridge const void *)self,
+                                    MSTHistoryDarwinNotificationCallback,
+                                    (__bridge CFStringRef)kHistoryDarwinNotification,
+                                    NULL,
+                                    CFNotificationSuspensionBehaviorDeliverImmediately);
   }
   return self;
 }
@@ -69,6 +95,9 @@ static const NSUInteger kMaxHistoryItems = 500;
   item.mimeType = mimeType;
   item.thumbnailData = thumbnailData;
 
+  // Another process may have written since we last loaded.
+  [self loadHistory];
+
   // Insert at the beginning (newest first)
   [self.mutableHistoryItems insertObject:item atIndex:0];
 
@@ -82,12 +111,11 @@ static const NSUInteger kMaxHistoryItems = 500;
 }
 
 - (void)removeHistoryItem:(MSTUploadHistoryItem *)item {
-  [self.mutableHistoryItems removeObject:item];
-  [self saveHistory];
-  [self postChangeNotification];
+  [self removeHistoryItemWithIdentifier:item.identifier];
 }
 
 - (void)removeHistoryItemWithIdentifier:(NSString *)identifier {
+  [self loadHistory];
   NSUInteger index = [self.mutableHistoryItems indexOfObjectPassingTest:^BOOL(MSTUploadHistoryItem *item, NSUInteger idx, BOOL *stop) {
     return [item.identifier isEqualToString:identifier];
   }];
@@ -119,11 +147,16 @@ static const NSUInteger kMaxHistoryItems = 500;
 
   [self.userDefaults setObject:data forKey:kHistoryKey];
   [self.userDefaults synchronize];
+
+  CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                       (__bridge CFStringRef)kHistoryDarwinNotification,
+                                       NULL, NULL, true);
 }
 
 - (void)loadHistory {
   NSData *data = [self.userDefaults objectForKey:kHistoryKey];
   if (!data) {
+    [self.mutableHistoryItems removeAllObjects];
     return;
   }
 
@@ -138,7 +171,7 @@ static const NSUInteger kMaxHistoryItems = 500;
   }
 
   if (items) {
-    self.mutableHistoryItems = items;
+    self.mutableHistoryItems = [items mutableCopy];
   }
 }
 

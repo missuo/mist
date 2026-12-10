@@ -63,44 +63,57 @@ NSErrorDomain const MSTUploadHelperErrorDomain = @"MistUploadHelperError";
 
 + (void)uploadFromClipboardWithCompletion:
     (MSTUploadHelperCompletion)completion {
-
-  NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
-
   NSData *imageData = nil;
   NSString *filename = nil;
-
-  if ([pasteboard
-          canReadItemWithDataConformingToTypes:@[ NSPasteboardTypePNG ]]) {
-    imageData = [pasteboard dataForType:NSPasteboardTypePNG];
-    filename = [self defaultClipboardFilename];
-  } else if ([pasteboard canReadItemWithDataConformingToTypes:@[
-               NSPasteboardTypeTIFF
-             ]]) {
-    NSData *tiffData = [pasteboard dataForType:NSPasteboardTypeTIFF];
-    NSBitmapImageRep *imageRep = [NSBitmapImageRep imageRepWithData:tiffData];
-    imageData = [imageRep representationUsingType:NSBitmapImageFileTypePNG
-                                       properties:@{}];
-    filename = [self defaultClipboardFilename];
-  } else if ([pasteboard canReadItemWithDataConformingToTypes:@[
-               NSPasteboardTypeFileURL
-             ]]) {
-    NSArray *urls = [pasteboard
-        readObjectsForClasses:@[ [NSURL class] ]
-                      options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
-    if (urls.count > 0) {
-      [self uploadFileAtURL:urls.firstObject completion:completion];
-      return;
-    }
-  }
-
-  if (!imageData || !filename) {
+  NSURL *fileURL = nil;
+  if (![self readClipboardData:&imageData filename:&filename fileURL:&fileURL]) {
     [self dispatchCompletion:completion
                    urlString:nil
                        error:[self emptyClipboardError]];
     return;
   }
 
-  [self uploadData:imageData filename:filename completion:completion];
+  if (fileURL) {
+    [self uploadFileAtURL:fileURL completion:completion];
+  } else {
+    [self uploadData:imageData filename:filename completion:completion];
+  }
+}
+
++ (BOOL)readClipboardData:(NSData **)data
+                 filename:(NSString **)filename
+                  fileURL:(NSURL **)fileURL {
+  *data = nil;
+  *filename = nil;
+  *fileURL = nil;
+
+  NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+
+  if ([pasteboard
+          canReadItemWithDataConformingToTypes:@[ NSPasteboardTypePNG ]]) {
+    *data = [pasteboard dataForType:NSPasteboardTypePNG];
+  } else if ([pasteboard canReadItemWithDataConformingToTypes:@[
+               NSPasteboardTypeTIFF
+             ]]) {
+    NSData *tiffData = [pasteboard dataForType:NSPasteboardTypeTIFF];
+    NSBitmapImageRep *imageRep = [NSBitmapImageRep imageRepWithData:tiffData];
+    *data = [imageRep representationUsingType:NSBitmapImageFileTypePNG
+                                   properties:@{}];
+  } else if ([pasteboard canReadItemWithDataConformingToTypes:@[
+               NSPasteboardTypeFileURL
+             ]]) {
+    NSArray *urls = [pasteboard
+        readObjectsForClasses:@[ [NSURL class] ]
+                      options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
+    *fileURL = urls.firstObject;
+    return *fileURL != nil;
+  }
+
+  if (!*data) {
+    return NO;
+  }
+  *filename = [self defaultClipboardFilename];
+  return YES;
 }
 
 + (NSError *)missingHostError {

@@ -22,8 +22,9 @@ Finder.
   preferred format (URL, Markdown, HTML, or UBB)
 - **Finder integration** — "Upload via Mist" directly in Finder's
   right-click menu, powered by a Finder Sync extension
-- **Scriptable** — upload from the command line or any tool via the
-  `mist://` URL scheme
+- **Command line and MCP** — `mist upload` prints URLs for scripts, and
+  `mist mcp` lets AI agents upload through your hosts; the `mist://` URL
+  scheme still works too
 - **Six storage providers** — Amazon S3, Wasabi, Cloudflare R2,
   Backblaze B2, MinIO, any S3-compatible endpoint, plus
   [S.EE](https://s.ee) file hosting with a single API token
@@ -66,15 +67,34 @@ Requires macOS 14.0 or later on Apple Silicon.
 Save path templates support `{filename}`, `{ext}`, `{year}`, `{month}`,
 `{day}`, `{timestamp}`, `{random}`, and `{uuid}`.
 
-## Scripting
+## Command Line and MCP
+
+Homebrew installs a `mist` command; for a manual install, link it with
+`sudo ln -sf /Applications/Mist.app/Contents/MacOS/Mist /usr/local/bin/mist`.
 
 ```bash
-open "mist://files?/path/to/image.png"
-open "mist://files?/path/to/file1.jpg,/path/to/file2.png"
+mist upload screenshot.png                # prints the URL
+mist upload *.jpg --host "My R2" --json   # pick a host, get JSON
+pbpaste | mist upload - --name notes.txt  # upload standard input
+mist hosts                                # list hosts
+mist history -n 5                         # recent uploads
 ```
 
-Mist uploads the files to your default host and copies the resulting
-URLs to the clipboard.
+`mist mcp` runs an MCP server so AI agents can upload through Mist:
+
+```bash
+claude mcp add mist -- mist mcp
+```
+
+Neither needs the menu bar app to be running. See
+[Command Line and MCP](docs/cli.md) for every option and client setup.
+
+The `mist://` URL scheme still uploads to your default host and copies
+the URLs to the clipboard:
+
+```bash
+open "mist://files?/path/to/file1.jpg,/path/to/file2.png"
+```
 
 ## Development
 
@@ -92,6 +112,7 @@ including the Sparkle appcast and the Homebrew cask.
 
 More docs:
 
+- [Command Line and MCP](docs/cli.md)
 - [Finder Extension](docs/finder-extension.md)
 - [iCloud Sync](docs/icloud-sync.md)
 - [Build and Release Scripts](scripts/README.md)

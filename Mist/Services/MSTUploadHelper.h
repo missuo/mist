@@ -34,6 +34,13 @@ typedef NS_ENUM(NSInteger, MSTUploadHelperErrorCode) {
     (MSTUploadHelperCompletion)completion
     NS_SWIFT_NAME(uploadFromClipboard(completion:));
 
+/// Reads what the clipboard holds for upload: image data (PNG, or TIFF
+/// converted to PNG) with a generated filename, or else the first file URL.
+/// Returns NO when the clipboard holds neither.
++ (BOOL)readClipboardData:(NSData *_Nullable *_Nonnull)data
+                 filename:(NSString *_Nullable *_Nonnull)filename
+                  fileURL:(NSURL *_Nullable *_Nonnull)fileURL;
+
 + (NSError *)missingHostError;
 + (NSError *)emptyClipboardError;
 

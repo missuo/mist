@@ -16,6 +16,7 @@ cask "mist" do
   depends_on macos: :sonoma
 
   app "Mist.app"
+  binary "#{appdir}/Mist.app/Contents/MacOS/Mist", target: "mist"
 
   postflight do
     # Remove the legacy Automator service replaced by the Finder extension.

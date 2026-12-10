@@ -51,6 +51,13 @@ FOUNDATION_EXPORT NSImage *_Nullable MSTSymbolImage(NSString *symbolName,
 FOUNDATION_EXPORT NSTextField *MSTMakeLabel(NSString *text,
                                             NSFont *font,
                                             NSColor *color);
+FOUNDATION_EXPORT NSView *MSTMakeSectionView(NSString *title, NSView *content);
+FOUNDATION_EXPORT void MSTPinCenteredContentView(NSView *content,
+                                                 NSView *container,
+                                                 CGFloat maxWidth,
+                                                 CGFloat minHorizontalMargin,
+                                                 CGFloat topMargin,
+                                                 CGFloat bottomMargin);
 FOUNDATION_EXPORT NSString *MSTFormatFileSize(NSUInteger bytes);
 FOUNDATION_EXPORT NSString *MSTFormatRelativeDate(NSDate *_Nullable date);
 
@@ -101,6 +108,13 @@ FOUNDATION_EXPORT NSString *MSTFormatRelativeDate(NSDate *_Nullable date);
                           target:(nullable id)target
                           action:(nullable SEL)action;
 
++ (instancetype)buttonWithSymbol:(NSString *)symbolName
+                       pointSize:(CGFloat)pointSize
+                          weight:(NSFontWeight)weight
+                         tooltip:(nullable NSString *)tooltip
+                          target:(nullable id)target
+                          action:(nullable SEL)action;
+
 @end
 
 /// Compact hairline-bordered pill button (e.g., clickable Save Path tokens).
@@ -113,12 +127,35 @@ FOUNDATION_EXPORT NSString *MSTFormatRelativeDate(NSDate *_Nullable date);
 
 @end
 
+/// Quiet inline text link with hover underline and pointing-hand cursor.
+@interface MSTLinkButton : NSButton
+
+@property(nonatomic, strong) NSColor *linkColor;
+
++ (instancetype)linkWithTitle:(NSString *)title
+                         font:(NSFont *)font
+                        color:(NSColor *)color
+                       target:(nullable id)target
+                       action:(nullable SEL)action;
+
+@end
+
 /// Clickable row container with subtle hover highlight (used in Popover / History).
 @interface MSTHoverRowView : NSView
 
 @property(nonatomic, assign) BOOL hovered;
 @property(nonatomic, assign) CGFloat cornerRadius;
 @property(nonatomic, copy, nullable) void (^onHoverChanged)(BOOL hovered);
+
+@end
+
+/// NSTableView subclass that presents row context menus without AppKit's
+/// full-width rectangular context highlight box around rounded inset rows.
+@interface MSTTableView : NSTableView
+
+@property(nonatomic, assign, readonly) NSInteger contextMenuRow;
+@property(nonatomic, copy, nullable)
+    NSMenu *_Nullable (^contextMenuProvider)(NSInteger row);
 
 @end
 

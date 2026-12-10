@@ -20,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)showAbout;
 - (void)showHostWithIdentifier:(NSString *)identifier;
 - (void)createNewHostWithProvider:(MSTS3ProviderType)provider;
+- (void)promptAddNewHost;
 
 @end
 

@@ -158,9 +158,10 @@ NSImage *MSTSymbolImage(NSString *symbolName, CGFloat pointSize,
   if (!img) {
     return nil;
   }
-  NSImageSymbolConfiguration *cfg =
-      [NSImageSymbolConfiguration configurationWithPointSize:pointSize
-                                                      weight:weight];
+  NSImageSymbolConfiguration *cfg = [NSImageSymbolConfiguration
+      configurationWithPointSize:pointSize
+                          weight:weight
+                           scale:NSImageSymbolScaleMedium];
   return [img imageWithSymbolConfiguration:cfg] ?: img;
 }
 
@@ -171,6 +172,60 @@ NSTextField *MSTMakeLabel(NSString *text, NSFont *font, NSColor *color) {
   label.translatesAutoresizingMaskIntoConstraints = NO;
   label.lineBreakMode = NSLineBreakByTruncatingTail;
   return label;
+}
+
+NSView *MSTMakeSectionView(NSString *title, NSView *content) {
+  NSView *wrapper = [[NSView alloc] init];
+  wrapper.translatesAutoresizingMaskIntoConstraints = NO;
+
+  NSTextField *heading =
+      MSTMakeLabel(title, [NSFont mst_sectionTitleFont], [NSColor labelColor]);
+  [wrapper addSubview:heading];
+
+  content.translatesAutoresizingMaskIntoConstraints = NO;
+  [wrapper addSubview:content];
+
+  [NSLayoutConstraint activateConstraints:@[
+    [heading.topAnchor constraintEqualToAnchor:wrapper.topAnchor],
+    [heading.leadingAnchor constraintEqualToAnchor:wrapper.leadingAnchor
+                                          constant:4.0],
+    [heading.trailingAnchor constraintLessThanOrEqualToAnchor:wrapper.trailingAnchor
+                                                     constant:-4.0],
+
+    [content.topAnchor constraintEqualToAnchor:heading.bottomAnchor
+                                      constant:7.0],
+    [content.leadingAnchor constraintEqualToAnchor:wrapper.leadingAnchor],
+    [content.trailingAnchor constraintEqualToAnchor:wrapper.trailingAnchor],
+    [content.bottomAnchor constraintEqualToAnchor:wrapper.bottomAnchor],
+  ]];
+  return wrapper;
+}
+
+void MSTPinCenteredContentView(NSView *content, NSView *container,
+                               CGFloat maxWidth, CGFloat minHorizontalMargin,
+                               CGFloat topMargin, CGFloat bottomMargin) {
+  content.translatesAutoresizingMaskIntoConstraints = NO;
+
+  NSLayoutConstraint *preferredWidth =
+      [content.widthAnchor constraintEqualToAnchor:container.widthAnchor
+                                          constant:-(minHorizontalMargin * 2.0)];
+  preferredWidth.priority = NSLayoutPriorityDefaultHigh;
+
+  [NSLayoutConstraint activateConstraints:@[
+    [content.topAnchor constraintEqualToAnchor:container.topAnchor
+                                      constant:topMargin],
+    [content.bottomAnchor constraintEqualToAnchor:container.bottomAnchor
+                                         constant:-bottomMargin],
+    [content.centerXAnchor constraintEqualToAnchor:container.centerXAnchor],
+    [content.leadingAnchor
+        constraintGreaterThanOrEqualToAnchor:container.leadingAnchor
+                                    constant:minHorizontalMargin],
+    [content.trailingAnchor
+        constraintLessThanOrEqualToAnchor:container.trailingAnchor
+                                 constant:-minHorizontalMargin],
+    [content.widthAnchor constraintLessThanOrEqualToConstant:maxWidth],
+    preferredWidth,
+  ]];
 }
 
 NSString *MSTFormatFileSize(NSUInteger bytes) {
@@ -432,12 +487,27 @@ NSString *MSTFormatRelativeDate(NSDate *date) {
                          tooltip:(NSString *)tooltip
                           target:(id)target
                           action:(SEL)action {
+  return [self buttonWithSymbol:symbolName
+                      pointSize:pointSize
+                         weight:NSFontWeightRegular
+                        tooltip:tooltip
+                         target:target
+                         action:action];
+}
+
++ (instancetype)buttonWithSymbol:(NSString *)symbolName
+                       pointSize:(CGFloat)pointSize
+                          weight:(NSFontWeight)weight
+                         tooltip:(NSString *)tooltip
+                          target:(id)target
+                          action:(SEL)action {
   MSTIconButton *btn = [[MSTIconButton alloc] initWithFrame:NSZeroRect];
   btn.translatesAutoresizingMaskIntoConstraints = NO;
   btn.bordered = NO;
   btn.bezelStyle = NSBezelStyleRegularSquare;
   btn.imagePosition = NSImageOnly;
-  btn.image = MSTSymbolImage(symbolName, pointSize, NSFontWeightMedium);
+  btn.imageScaling = NSImageScaleNone;
+  btn.image = MSTSymbolImage(symbolName, pointSize, weight);
   btn.symbolTintColor = [NSColor secondaryLabelColor];
   btn.hoverSymbolTintColor = [NSColor labelColor];
   btn.contentTintColor = btn.symbolTintColor;
@@ -488,16 +558,16 @@ NSString *MSTFormatRelativeDate(NSDate *date) {
 }
 
 - (void)refreshAppearance {
+  BOOL activeHover = (self.isHovered && self.enabled);
   self.contentTintColor =
-      (self.isHovered && self.enabled)
-          ? (self.hoverSymbolTintColor ?: [NSColor labelColor])
-          : (self.symbolTintColor ?: [NSColor secondaryLabelColor]);
+      activeHover ? (self.hoverSymbolTintColor ?: [NSColor labelColor])
+                  : (self.symbolTintColor ?: [NSColor secondaryLabelColor]);
   self.layer.cornerRadius = self.hoverCornerRadius;
   self.layer.cornerCurve = kCACornerCurveContinuous;
-  self.layer.backgroundColor =
-      (self.isHovered && self.enabled)
-          ? [NSColor mst_surfaceHoverColor].CGColor
-          : nil;
+  [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+    self.layer.backgroundColor =
+        activeHover ? [NSColor mst_surfaceHoverColor].CGColor : nil;
+  }];
 }
 
 - (void)viewDidChangeEffectiveAppearance {
@@ -572,12 +642,14 @@ NSString *MSTFormatRelativeDate(NSDate *date) {
   self.layer.cornerRadius = 5.0;
   self.layer.cornerCurve = kCACornerCurveContinuous;
   self.layer.borderWidth = 1.0;
-  self.layer.borderColor =
-      self.isHovered ? [NSColor mst_accentColor].CGColor
-                     : [NSColor mst_hairlineBorderColor].CGColor;
-  self.layer.backgroundColor =
-      self.isHovered ? [NSColor mst_accentSubtleFillColor].CGColor
-                     : [NSColor mst_pillBackgroundColor].CGColor;
+  [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+    self.layer.borderColor =
+        self.isHovered ? [NSColor mst_accentColor].CGColor
+                       : [NSColor mst_hairlineBorderColor].CGColor;
+    self.layer.backgroundColor =
+        self.isHovered ? [NSColor mst_accentSubtleFillColor].CGColor
+                       : [NSColor mst_pillBackgroundColor].CGColor;
+  }];
   self.attributedTitle = [[NSAttributedString alloc]
       initWithString:self.title
           attributes:@{
@@ -586,6 +658,91 @@ NSString *MSTFormatRelativeDate(NSDate *date) {
                 self.isHovered ? [NSColor mst_accentColor]
                                : [NSColor secondaryLabelColor],
           }];
+}
+
+- (void)viewDidChangeEffectiveAppearance {
+  [super viewDidChangeEffectiveAppearance];
+  [self refreshAppearance];
+}
+
+@end
+
+#pragma mark - MSTLinkButton
+
+@interface MSTLinkButton ()
+@property(nonatomic, assign) BOOL isHovered;
+@end
+
+@implementation MSTLinkButton
+
++ (instancetype)linkWithTitle:(NSString *)title
+                         font:(NSFont *)font
+                        color:(NSColor *)color
+                       target:(id)target
+                       action:(SEL)action {
+  MSTLinkButton *btn = [[MSTLinkButton alloc] initWithFrame:NSZeroRect];
+  btn.translatesAutoresizingMaskIntoConstraints = NO;
+  btn.bordered = NO;
+  btn.title = title ?: @"";
+  btn.font = font;
+  btn.linkColor = color ?: [NSColor mst_accentColor];
+  btn.target = target;
+  btn.action = action;
+  [btn refreshAppearance];
+  return btn;
+}
+
+- (void)setTitle:(NSString *)title {
+  [super setTitle:title];
+  [self refreshAppearance];
+}
+
+- (void)setLinkColor:(NSColor *)linkColor {
+  _linkColor = linkColor;
+  [self refreshAppearance];
+}
+
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  for (NSTrackingArea *area in self.trackingAreas) {
+    [self removeTrackingArea:area];
+  }
+  NSTrackingArea *area = [[NSTrackingArea alloc]
+      initWithRect:NSZeroRect
+           options:(NSTrackingMouseEnteredAndExited |
+                    NSTrackingActiveAlways | NSTrackingInVisibleRect)
+             owner:self
+          userInfo:nil];
+  [self addTrackingArea:area];
+}
+
+- (void)resetCursorRects {
+  [super resetCursorRects];
+  [self addCursorRect:self.bounds cursor:[NSCursor pointingHandCursor]];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+  [super mouseEntered:event];
+  self.isHovered = YES;
+  [self refreshAppearance];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+  [super mouseExited:event];
+  self.isHovered = NO;
+  [self refreshAppearance];
+}
+
+- (void)refreshAppearance {
+  NSMutableDictionary *attrs = [NSMutableDictionary dictionaryWithDictionary:@{
+    NSFontAttributeName : self.font ?: [NSFont mst_captionFont],
+    NSForegroundColorAttributeName : self.linkColor ?: [NSColor mst_accentColor],
+  }];
+  if (self.isHovered) {
+    attrs[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleSingle);
+  }
+  self.attributedTitle = [[NSAttributedString alloc] initWithString:self.title
+                                                         attributes:attrs];
 }
 
 - (void)viewDidChangeEffectiveAppearance {
@@ -657,6 +814,49 @@ NSString *MSTFormatRelativeDate(NSDate *date) {
 - (void)viewDidChangeEffectiveAppearance {
   [super viewDidChangeEffectiveAppearance];
   self.needsDisplay = YES;
+}
+
+@end
+
+#pragma mark - MSTTableView
+
+@interface MSTTableView ()
+@property(nonatomic, assign, readwrite) NSInteger contextMenuRow;
+@end
+
+@implementation MSTTableView
+
+- (instancetype)initWithFrame:(NSRect)frameRect {
+  self = [super initWithFrame:frameRect];
+  if (self) {
+    _contextMenuRow = -1;
+  }
+  return self;
+}
+
+- (nullable NSMenu *)menuForEvent:(NSEvent *)event {
+  if (!self.contextMenuProvider) {
+    return [super menuForEvent:event];
+  }
+  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+  NSInteger row = [self rowAtPoint:pt];
+  if (row < 0 || row >= self.numberOfRows) {
+    return nil;
+  }
+  NSMenu *menu = self.contextMenuProvider(row);
+  if (!menu || menu.numberOfItems == 0) {
+    return nil;
+  }
+
+  self.contextMenuRow = row;
+  NSTableRowView *rowView = [self rowViewAtRow:row makeIfNecessary:NO];
+  rowView.needsDisplay = YES;
+
+  [NSMenu popUpContextMenu:menu withEvent:event forView:self];
+
+  self.contextMenuRow = -1;
+  rowView.needsDisplay = YES;
+  return nil;
 }
 
 @end

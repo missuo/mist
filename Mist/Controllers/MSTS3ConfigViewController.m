@@ -27,6 +27,37 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   return [filtered componentsJoinedByString:@""];
 }
 
+static NSString *MSTPreviewSaveKeyPath(NSString *templateStr) {
+  NSString *path =
+      templateStr.length > 0 ? templateStr : @"{year}/{month}/{day}/{filename}.{ext}";
+  NSCalendar *cal = [NSCalendar currentCalendar];
+  NSDate *now = [NSDate date];
+  NSDateComponents *comps =
+      [cal components:(NSCalendarUnitYear | NSCalendarUnitMonth |
+                       NSCalendarUnitDay)
+             fromDate:now];
+
+  NSString *year = [NSString stringWithFormat:@"%04ld", (long)comps.year];
+  NSString *month = [NSString stringWithFormat:@"%02ld", (long)comps.month];
+  NSString *day = [NSString stringWithFormat:@"%02ld", (long)comps.day];
+  NSString *timestamp =
+      [NSString stringWithFormat:@"%ld", (long)[now timeIntervalSince1970]];
+
+  path = [path stringByReplacingOccurrencesOfString:@"{year}" withString:year];
+  path = [path stringByReplacingOccurrencesOfString:@"{month}" withString:month];
+  path = [path stringByReplacingOccurrencesOfString:@"{day}" withString:day];
+  path = [path stringByReplacingOccurrencesOfString:@"{timestamp}"
+                                         withString:timestamp];
+  path = [path stringByReplacingOccurrencesOfString:@"{filename}"
+                                         withString:@"screenshot"];
+  path = [path stringByReplacingOccurrencesOfString:@"{ext}" withString:@"png"];
+  path = [path stringByReplacingOccurrencesOfString:@"{random}"
+                                         withString:@"a8f3k2"];
+  path = [path stringByReplacingOccurrencesOfString:@"{uuid}"
+                                         withString:@"9f8c7b6a-..."];
+  return path;
+}
+
 #pragma mark - Clickable Provider Tile (Empty State)
 
 @interface MSTProviderTileButton : NSControl
@@ -65,7 +96,7 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
     [_surface addSubview:title];
 
     [NSLayoutConstraint activateConstraints:@[
-      [self.widthAnchor constraintEqualToConstant:124.0],
+      [self.widthAnchor constraintEqualToConstant:116.0],
       [self.heightAnchor constraintEqualToConstant:78.0],
 
       [_surface.topAnchor constraintEqualToAnchor:self.topAnchor],
@@ -90,6 +121,11 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   return self;
 }
 
+- (void)resetCursorRects {
+  [super resetCursorRects];
+  [self addCursorRect:self.bounds cursor:[NSCursor pointingHandCursor]];
+}
+
 - (void)updateTrackingAreas {
   [super updateTrackingAreas];
   for (NSTrackingArea *area in self.trackingAreas) {
@@ -97,8 +133,8 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   }
   NSTrackingArea *area = [[NSTrackingArea alloc]
       initWithRect:NSZeroRect
-           options:(NSTrackingMouseEnteredAndExited |
-                    NSTrackingActiveAlways | NSTrackingInVisibleRect)
+           options:(NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways |
+                    NSTrackingInVisibleRect)
              owner:self
           userInfo:nil];
   [self addTrackingArea:area];
@@ -112,11 +148,17 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
 
 - (void)mouseExited:(NSEvent *)event {
   self.hovered = NO;
+  self.alphaValue = 1.0;
   self.surface.borderColor = [NSColor mst_hairlineBorderColor];
   self.surface.fillColor = [NSColor mst_surfaceColor];
 }
 
+- (void)mouseDown:(NSEvent *)event {
+  self.alphaValue = 0.85;
+}
+
 - (void)mouseUp:(NSEvent *)event {
+  self.alphaValue = 1.0;
   NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
   if (NSPointInRect(local, self.bounds) && self.target && self.action) {
     [NSApp sendAction:self.action to:self.target from:self];
@@ -134,20 +176,12 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
 
 // Editor container
 @property(nonatomic, strong) NSView *editorContainer;
-@property(nonatomic, strong) NSImageView *headerIconView;
-@property(nonatomic, strong) NSTextField *headerTitleLabel;
-@property(nonatomic, strong) NSTextField *headerSubtitleLabel;
-@property(nonatomic, strong) MSTSurfaceView *defaultBadgeView;
-@property(nonatomic, strong) NSButton *setDefaultButton;
-@property(nonatomic, strong) NSButton *validateButton;
-@property(nonatomic, strong) NSProgressIndicator *validateSpinner;
-@property(nonatomic, strong) NSButton *saveButton;
-@property(nonatomic, strong) MSTIconButton *moreActionsButton;
 
-// Inline feedback banner
+// Floating inline feedback banner
 @property(nonatomic, strong) MSTSurfaceView *feedbackBanner;
 @property(nonatomic, strong) NSImageView *feedbackIcon;
 @property(nonatomic, strong) NSTextField *feedbackLabel;
+@property(nonatomic, strong) MSTIconButton *feedbackDismissButton;
 
 // Scrollable form
 @property(nonatomic, strong) NSScrollView *scrollView;
@@ -193,8 +227,13 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
 @property(nonatomic, strong) NSTextField *urlPrefixField;
 @property(nonatomic, strong) NSSwitch *useHTTPSSwitch;
 @property(nonatomic, strong) NSTextField *saveKeyPathField;
+@property(nonatomic, strong) NSTextField *savePathPreviewLabel;
 
-@property(nonatomic, assign) BOOL hasUnsavedChanges;
+// Toolbar state
+@property(nonatomic, copy, readwrite) NSString *headerTitle;
+@property(nonatomic, copy, readwrite) NSString *headerSubtitle;
+@property(nonatomic, assign, readwrite) BOOL isValidating;
+@property(nonatomic, assign, readwrite) BOOL hasUnsavedChanges;
 
 @end
 
@@ -206,6 +245,8 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
 
 - (void)viewDidLoad {
   [super viewDidLoad];
+  self.headerTitle = @"Host";
+  self.headerSubtitle = @"";
   [self setupEmptyState];
   [self setupEditorUI];
   [self updateRootVisibility];
@@ -246,7 +287,6 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
       [NSFont mst_bodyFont], [NSColor secondaryLabelColor]);
   subtitle.alignment = NSTextAlignmentCenter;
 
-  // Two balanced rows of provider tiles (4 + 3)
   NSArray<NSNumber *> *row1Providers = @[
     @(MSTS3ProviderTypeAmazonS3), @(MSTS3ProviderTypeCloudflareR2),
     @(MSTS3ProviderTypeSEE), @(MSTS3ProviderTypeBackblazeB2)
@@ -275,11 +315,13 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
     [self.emptyView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
     [self.emptyView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     [self.emptyView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-    [self.emptyView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+    [self.emptyView.trailingAnchor
+        constraintEqualToAnchor:self.view.trailingAnchor],
 
-    [centerStack.centerXAnchor constraintEqualToAnchor:self.emptyView.centerXAnchor],
-    [centerStack.centerYAnchor constraintEqualToAnchor:self.emptyView.centerYAnchor
-                                              constant:-18.0],
+    [centerStack.centerXAnchor
+        constraintEqualToAnchor:self.emptyView.centerXAnchor],
+    [centerStack.centerYAnchor
+        constraintEqualToAnchor:self.emptyView.centerYAnchor],
   ]];
 }
 
@@ -298,8 +340,9 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
 }
 
 - (void)providerTileClicked:(MSTProviderTileButton *)sender {
-  if ([self.delegate respondsToSelector:@selector
-                     (configViewController:didRequestCreateHostWithProvider:)]) {
+  if ([self.delegate
+          respondsToSelector:@selector(configViewController:
+                                 didRequestCreateHostWithProvider:)]) {
     [self.delegate configViewController:self
        didRequestCreateHostWithProvider:sender.providerType];
   }
@@ -312,133 +355,14 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   self.editorContainer.translatesAutoresizingMaskIntoConstraints = NO;
   [self.view addSubview:self.editorContainer];
 
-  // Top Header Bar
-  NSView *headerBar = [[NSView alloc] init];
-  headerBar.translatesAutoresizingMaskIntoConstraints = NO;
-  [self.editorContainer addSubview:headerBar];
-
-  MSTSurfaceView *iconTile = [[MSTSurfaceView alloc] init];
-  iconTile.translatesAutoresizingMaskIntoConstraints = NO;
-  iconTile.fillColor = [NSColor mst_surfaceColor];
-  iconTile.borderColor = [NSColor mst_hairlineBorderColor];
-  iconTile.borderWidth = 1.0;
-  iconTile.cornerRadius = 9.0;
-  [headerBar addSubview:iconTile];
-
-  self.headerIconView = [[NSImageView alloc] init];
-  self.headerIconView.translatesAutoresizingMaskIntoConstraints = NO;
-  self.headerIconView.imageScaling = NSImageScaleProportionallyDown;
-  [iconTile addSubview:self.headerIconView];
-
-  self.headerTitleLabel =
-      MSTMakeLabel(@"Host", [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold],
-                   [NSColor labelColor]);
-  [self.headerTitleLabel
-      setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
-                               forOrientation:NSLayoutConstraintOrientationHorizontal];
-  [headerBar addSubview:self.headerTitleLabel];
-
-  self.headerSubtitleLabel = MSTMakeLabel(@"", [NSFont mst_captionFont],
-                                          [NSColor secondaryLabelColor]);
-  [self.headerSubtitleLabel
-      setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
-                               forOrientation:NSLayoutConstraintOrientationHorizontal];
-  [headerBar addSubview:self.headerSubtitleLabel];
-
-  // Default badge (shown when this host is default)
-  self.defaultBadgeView = [[MSTSurfaceView alloc] init];
-  self.defaultBadgeView.translatesAutoresizingMaskIntoConstraints = NO;
-  self.defaultBadgeView.fillColor = [NSColor mst_pillBackgroundColor];
-  self.defaultBadgeView.borderColor = [NSColor mst_hairlineBorderColor];
-  self.defaultBadgeView.borderWidth = 1.0;
-  self.defaultBadgeView.cornerRadius = 6.0;
-
-  NSImageView *badgeStar = [[NSImageView alloc] init];
-  badgeStar.translatesAutoresizingMaskIntoConstraints = NO;
-  badgeStar.image = MSTSymbolImage(@"star.fill", 10, NSFontWeightMedium);
-  badgeStar.contentTintColor = [NSColor mst_defaultStarColor];
-  [self.defaultBadgeView addSubview:badgeStar];
-
-  NSTextField *badgeText =
-      MSTMakeLabel(@"Default", [NSFont systemFontOfSize:11 weight:NSFontWeightMedium],
-                   [NSColor secondaryLabelColor]);
-  [self.defaultBadgeView addSubview:badgeText];
-
-  [NSLayoutConstraint activateConstraints:@[
-    [self.defaultBadgeView.heightAnchor constraintEqualToConstant:22.0],
-    [badgeStar.leadingAnchor
-        constraintEqualToAnchor:self.defaultBadgeView.leadingAnchor
-                       constant:7.0],
-    [badgeStar.centerYAnchor
-        constraintEqualToAnchor:self.defaultBadgeView.centerYAnchor],
-    [badgeText.leadingAnchor constraintEqualToAnchor:badgeStar.trailingAnchor
-                                            constant:4.0],
-    [badgeText.trailingAnchor
-        constraintEqualToAnchor:self.defaultBadgeView.trailingAnchor
-                       constant:-8.0],
-    [badgeText.centerYAnchor
-        constraintEqualToAnchor:self.defaultBadgeView.centerYAnchor],
-  ]];
-
-  self.setDefaultButton = [NSButton buttonWithTitle:@"Set Default"
-                                             target:self
-                                             action:@selector(setDefaultClicked:)];
-  self.setDefaultButton.translatesAutoresizingMaskIntoConstraints = NO;
-  self.setDefaultButton.bezelStyle = NSBezelStyleRounded;
-  self.setDefaultButton.controlSize = NSControlSizeRegular;
-
-  self.validateSpinner = [[NSProgressIndicator alloc] init];
-  self.validateSpinner.translatesAutoresizingMaskIntoConstraints = NO;
-  self.validateSpinner.style = NSProgressIndicatorStyleSpinning;
-  self.validateSpinner.controlSize = NSControlSizeSmall;
-  self.validateSpinner.displayedWhenStopped = NO;
-
-  self.validateButton = [NSButton buttonWithTitle:@"Test"
-                                           target:self
-                                           action:@selector(validateConfig:)];
-  self.validateButton.translatesAutoresizingMaskIntoConstraints = NO;
-  self.validateButton.bezelStyle = NSBezelStyleRounded;
-  self.validateButton.toolTip = @"Upload a 1×1 test image to verify credentials";
-
-  self.saveButton = [NSButton buttonWithTitle:@"Save"
-                                       target:self
-                                       action:@selector(saveConfig:)];
-  self.saveButton.translatesAutoresizingMaskIntoConstraints = NO;
-  self.saveButton.bezelStyle = NSBezelStyleRounded;
-  self.saveButton.bezelColor = [NSColor mst_accentColor];
-  self.saveButton.keyEquivalent = @"s";
-  self.saveButton.keyEquivalentModifierMask = NSEventModifierFlagCommand;
-
-  self.moreActionsButton =
-      [MSTIconButton buttonWithSymbol:@"ellipsis"
-                            pointSize:13
-                              tooltip:@"More Actions"
-                               target:self
-                               action:@selector(showMoreActionsMenu:)];
-
-  NSStackView *actionsStack = [[NSStackView alloc] init];
-  actionsStack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-  actionsStack.alignment = NSLayoutAttributeCenterY;
-  actionsStack.spacing = 8.0;
-  actionsStack.translatesAutoresizingMaskIntoConstraints = NO;
-  [actionsStack addArrangedSubview:self.defaultBadgeView];
-  [actionsStack addArrangedSubview:self.setDefaultButton];
-  [actionsStack addArrangedSubview:self.validateSpinner];
-  [actionsStack addArrangedSubview:self.validateButton];
-  [actionsStack addArrangedSubview:self.saveButton];
-  [actionsStack addArrangedSubview:self.moreActionsButton];
-  [headerBar addSubview:actionsStack];
-
-  MSTDividerView *headerDivider = [[MSTDividerView alloc] init];
-  [self.editorContainer addSubview:headerDivider];
-
-  // Scrollable body
+  // Full-height scroll view (scrolls cleanly beneath unified toolbar)
   self.scrollView = [[NSScrollView alloc] init];
   self.scrollView.translatesAutoresizingMaskIntoConstraints = NO;
   self.scrollView.drawsBackground = NO;
   self.scrollView.borderType = NSNoBorder;
   self.scrollView.hasVerticalScroller = YES;
   self.scrollView.autohidesScrollers = YES;
+  self.scrollView.automaticallyAdjustsContentInsets = YES;
 
   MSTFlippedView *docView = [[MSTFlippedView alloc] init];
   docView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -452,18 +376,16 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   self.sectionsStack.translatesAutoresizingMaskIntoConstraints = NO;
   [docView addSubview:self.sectionsStack];
 
-  // Feedback banner (hidden until active)
-  [self setupFeedbackBanner];
-  [self.sectionsStack addArrangedSubview:self.feedbackBanner];
-  [self.feedbackBanner.widthAnchor
-      constraintEqualToAnchor:self.sectionsStack.widthAnchor]
-      .active = YES;
-
   // Build grouped form sections
   [self buildConnectionSection];
   [self buildCredentialsSection];
   [self buildSEETokenSection];
   [self buildDeliverySection];
+
+  // Floating feedback banner pinned below unified toolbar so it stays visible
+  // even when scrolled down
+  [self setupFeedbackBanner];
+  [self.editorContainer addSubview:self.feedbackBanner];
 
   [NSLayoutConstraint activateConstraints:@[
     [self.editorContainer.topAnchor constraintEqualToAnchor:self.view.topAnchor],
@@ -474,64 +396,8 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
     [self.editorContainer.trailingAnchor
         constraintEqualToAnchor:self.view.trailingAnchor],
 
-    // Header bar
-    [headerBar.topAnchor
-        constraintEqualToAnchor:self.editorContainer.topAnchor
-                       constant:14.0],
-    [headerBar.leadingAnchor
-        constraintEqualToAnchor:self.editorContainer.leadingAnchor
-                       constant:24.0],
-    [headerBar.trailingAnchor
-        constraintEqualToAnchor:self.editorContainer.trailingAnchor
-                       constant:-24.0],
-    [headerBar.heightAnchor constraintEqualToConstant:52.0],
-
-    [iconTile.leadingAnchor constraintEqualToAnchor:headerBar.leadingAnchor],
-    [iconTile.centerYAnchor constraintEqualToAnchor:headerBar.centerYAnchor],
-    [iconTile.widthAnchor constraintEqualToConstant:38.0],
-    [iconTile.heightAnchor constraintEqualToConstant:38.0],
-
-    [self.headerIconView.centerXAnchor
-        constraintEqualToAnchor:iconTile.centerXAnchor],
-    [self.headerIconView.centerYAnchor
-        constraintEqualToAnchor:iconTile.centerYAnchor],
-    [self.headerIconView.widthAnchor constraintEqualToConstant:24.0],
-    [self.headerIconView.heightAnchor constraintEqualToConstant:24.0],
-
-    [self.headerTitleLabel.leadingAnchor
-        constraintEqualToAnchor:iconTile.trailingAnchor
-                       constant:12.0],
-    [self.headerTitleLabel.topAnchor constraintEqualToAnchor:iconTile.topAnchor
-                                                    constant:1.0],
-    [self.headerTitleLabel.trailingAnchor
-        constraintLessThanOrEqualToAnchor:actionsStack.leadingAnchor
-                                 constant:-12.0],
-
-    [self.headerSubtitleLabel.leadingAnchor
-        constraintEqualToAnchor:self.headerTitleLabel.leadingAnchor],
-    [self.headerSubtitleLabel.topAnchor
-        constraintEqualToAnchor:self.headerTitleLabel.bottomAnchor
-                       constant:1.0],
-    [self.headerSubtitleLabel.trailingAnchor
-        constraintLessThanOrEqualToAnchor:actionsStack.leadingAnchor
-                                 constant:-12.0],
-
-    [actionsStack.trailingAnchor
-        constraintEqualToAnchor:headerBar.trailingAnchor],
-    [actionsStack.centerYAnchor constraintEqualToAnchor:headerBar.centerYAnchor],
-    [self.moreActionsButton.widthAnchor constraintEqualToConstant:26.0],
-    [self.moreActionsButton.heightAnchor constraintEqualToConstant:26.0],
-
-    [headerDivider.topAnchor constraintEqualToAnchor:headerBar.bottomAnchor
-                                            constant:10.0],
-    [headerDivider.leadingAnchor
-        constraintEqualToAnchor:self.editorContainer.leadingAnchor],
-    [headerDivider.trailingAnchor
-        constraintEqualToAnchor:self.editorContainer.trailingAnchor],
-
-    // Scroll view
     [self.scrollView.topAnchor
-        constraintEqualToAnchor:headerDivider.bottomAnchor],
+        constraintEqualToAnchor:self.editorContainer.topAnchor],
     [self.scrollView.bottomAnchor
         constraintEqualToAnchor:self.editorContainer.bottomAnchor],
     [self.scrollView.leadingAnchor
@@ -539,29 +405,45 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
     [self.scrollView.trailingAnchor
         constraintEqualToAnchor:self.editorContainer.trailingAnchor],
 
-    // Document width matches clip view width
     [docView.widthAnchor
         constraintEqualToAnchor:self.scrollView.contentView.widthAnchor],
 
-    [self.sectionsStack.topAnchor constraintEqualToAnchor:docView.topAnchor
-                                                 constant:20.0],
-    [self.sectionsStack.leadingAnchor
-        constraintEqualToAnchor:docView.leadingAnchor
-                       constant:24.0],
-    [self.sectionsStack.trailingAnchor
-        constraintEqualToAnchor:docView.trailingAnchor
-                       constant:-24.0],
-    [self.sectionsStack.bottomAnchor constraintEqualToAnchor:docView.bottomAnchor
-                                                    constant:-28.0],
+    [self.feedbackBanner.topAnchor
+        constraintEqualToAnchor:self.editorContainer.safeAreaLayoutGuide.topAnchor
+                       constant:10.0],
+    [self.feedbackBanner.centerXAnchor
+        constraintEqualToAnchor:self.editorContainer.centerXAnchor],
+    [self.feedbackBanner.leadingAnchor
+        constraintGreaterThanOrEqualToAnchor:self.editorContainer.leadingAnchor
+                                    constant:24.0],
+    [self.feedbackBanner.trailingAnchor
+        constraintLessThanOrEqualToAnchor:self.editorContainer.trailingAnchor
+                                 constant:-24.0],
+    [self.feedbackBanner.widthAnchor constraintLessThanOrEqualToConstant:680.0],
   ]];
+
+  NSLayoutConstraint *bannerPrefWidth =
+      [self.feedbackBanner.widthAnchor
+          constraintEqualToAnchor:self.editorContainer.widthAnchor
+                         constant:-48.0];
+  bannerPrefWidth.priority = NSLayoutPriorityDefaultHigh;
+  bannerPrefWidth.active = YES;
+
+  MSTPinCenteredContentView(self.sectionsStack, docView, 680.0, 24.0, 18.0,
+                            28.0);
 }
 
 - (void)setupFeedbackBanner {
   self.feedbackBanner = [[MSTSurfaceView alloc] init];
   self.feedbackBanner.translatesAutoresizingMaskIntoConstraints = NO;
-  self.feedbackBanner.cornerRadius = 8.0;
+  self.feedbackBanner.cornerRadius = 9.0;
   self.feedbackBanner.borderWidth = 1.0;
   self.feedbackBanner.hidden = YES;
+  self.feedbackBanner.shadow = [[NSShadow alloc] init];
+  self.feedbackBanner.layer.shadowColor = [NSColor blackColor].CGColor;
+  self.feedbackBanner.layer.shadowOpacity = 0.14;
+  self.feedbackBanner.layer.shadowRadius = 10.0;
+  self.feedbackBanner.layer.shadowOffset = NSMakeSize(0, -3);
 
   self.feedbackIcon = [[NSImageView alloc] init];
   self.feedbackIcon.translatesAutoresizingMaskIntoConstraints = NO;
@@ -571,7 +453,18 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
                                     [NSColor labelColor]);
   self.feedbackLabel.maximumNumberOfLines = 3;
   self.feedbackLabel.lineBreakMode = NSLineBreakByWordWrapping;
+  [self.feedbackLabel
+      setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
+                               forOrientation:NSLayoutConstraintOrientationHorizontal];
   [self.feedbackBanner addSubview:self.feedbackLabel];
+
+  self.feedbackDismissButton =
+      [MSTIconButton buttonWithSymbol:@"xmark"
+                            pointSize:10.5
+                              tooltip:@"Dismiss"
+                               target:self
+                               action:@selector(hideFeedbackBanner)];
+  [self.feedbackBanner addSubview:self.feedbackDismissButton];
 
   [NSLayoutConstraint activateConstraints:@[
     [self.feedbackIcon.leadingAnchor
@@ -579,7 +472,7 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
                        constant:12.0],
     [self.feedbackIcon.topAnchor
         constraintEqualToAnchor:self.feedbackBanner.topAnchor
-                       constant:9.0],
+                       constant:10.0],
     [self.feedbackIcon.widthAnchor constraintEqualToConstant:15.0],
     [self.feedbackIcon.heightAnchor constraintEqualToConstant:15.0],
 
@@ -587,35 +480,26 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
         constraintEqualToAnchor:self.feedbackIcon.trailingAnchor
                        constant:8.0],
     [self.feedbackLabel.trailingAnchor
-        constraintEqualToAnchor:self.feedbackBanner.trailingAnchor
-                       constant:-12.0],
+        constraintEqualToAnchor:self.feedbackDismissButton.leadingAnchor
+                       constant:-8.0],
     [self.feedbackLabel.topAnchor
         constraintEqualToAnchor:self.feedbackBanner.topAnchor
-                       constant:8.0],
+                       constant:9.0],
     [self.feedbackLabel.bottomAnchor
         constraintEqualToAnchor:self.feedbackBanner.bottomAnchor
+                       constant:-9.0],
+
+    [self.feedbackDismissButton.trailingAnchor
+        constraintEqualToAnchor:self.feedbackBanner.trailingAnchor
                        constant:-8.0],
+    [self.feedbackDismissButton.centerYAnchor
+        constraintEqualToAnchor:self.feedbackBanner.centerYAnchor],
+    [self.feedbackDismissButton.widthAnchor constraintEqualToConstant:20.0],
+    [self.feedbackDismissButton.heightAnchor constraintEqualToConstant:20.0],
   ]];
 }
 
 #pragma mark - Form Row Builders
-
-- (NSView *)makeSectionWithTitle:(NSString *)title
-                       container:(MSTGroupedContainerView *)container {
-  NSStackView *wrapper = [[NSStackView alloc] init];
-  wrapper.orientation = NSUserInterfaceLayoutOrientationVertical;
-  wrapper.alignment = NSLayoutAttributeLeading;
-  wrapper.spacing = 7.0;
-  wrapper.translatesAutoresizingMaskIntoConstraints = NO;
-
-  NSTextField *heading =
-      MSTMakeLabel(title, [NSFont mst_sectionTitleFont], [NSColor labelColor]);
-  [wrapper addArrangedSubview:heading];
-  [wrapper addArrangedSubview:container];
-
-  [container.widthAnchor constraintEqualToAnchor:wrapper.widthAnchor].active = YES;
-  return wrapper;
-}
 
 - (NSView *)makeFieldRowWithLabel:(NSString *)labelText
                           control:(NSView *)control {
@@ -630,17 +514,21 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   [row addSubview:control];
 
   [NSLayoutConstraint activateConstraints:@[
-    [row.heightAnchor constraintGreaterThanOrEqualToConstant:40.0],
+    [row.heightAnchor constraintGreaterThanOrEqualToConstant:42.0],
     [label.leadingAnchor constraintEqualToAnchor:row.leadingAnchor
                                         constant:16.0],
     [label.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
-    [label.widthAnchor constraintEqualToConstant:124.0],
+    [label.widthAnchor constraintEqualToConstant:120.0],
 
     [control.leadingAnchor constraintEqualToAnchor:label.trailingAnchor
                                           constant:12.0],
     [control.trailingAnchor constraintEqualToAnchor:row.trailingAnchor
                                            constant:-14.0],
     [control.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+    [control.topAnchor constraintGreaterThanOrEqualToAnchor:row.topAnchor
+                                                   constant:8.0],
+    [control.bottomAnchor constraintLessThanOrEqualToAnchor:row.bottomAnchor
+                                                   constant:-8.0],
   ]];
   return row;
 }
@@ -676,6 +564,8 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   secure.bezelStyle = NSTextFieldRoundedBezel;
   secure.placeholderString = placeholder;
   secure.font = [NSFont mst_monoFont];
+  secure.cell.lineBreakMode = NSLineBreakByTruncatingTail;
+  secure.cell.scrollable = YES;
   secure.delegate = self;
   [fieldHost addSubview:secure];
 
@@ -687,13 +577,11 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   [controlGroup addSubview:eye];
 
   [NSLayoutConstraint activateConstraints:@[
-    [controlGroup.heightAnchor constraintEqualToConstant:26.0],
-
     [fieldHost.leadingAnchor constraintEqualToAnchor:controlGroup.leadingAnchor],
-    [fieldHost.centerYAnchor constraintEqualToAnchor:controlGroup.centerYAnchor],
+    [fieldHost.topAnchor constraintEqualToAnchor:controlGroup.topAnchor],
+    [fieldHost.bottomAnchor constraintEqualToAnchor:controlGroup.bottomAnchor],
     [fieldHost.trailingAnchor constraintEqualToAnchor:eye.leadingAnchor
                                              constant:-6.0],
-    [fieldHost.heightAnchor constraintEqualToConstant:24.0],
 
     [secure.topAnchor constraintEqualToAnchor:fieldHost.topAnchor],
     [secure.bottomAnchor constraintEqualToAnchor:fieldHost.bottomAnchor],
@@ -761,8 +649,7 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
     nameRow, providerRow, self.regionRow, self.endpointRow, self.bucketRow
   ]];
 
-  NSView *section = [self makeSectionWithTitle:@"Connection"
-                                     container:self.connectionGroup];
+  NSView *section = MSTMakeSectionView(@"Connection", self.connectionGroup);
   [self.sectionsStack addArrangedSubview:section];
   [section.widthAnchor constraintEqualToAnchor:self.sectionsStack.widthAnchor]
       .active = YES;
@@ -800,8 +687,8 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   self.showSecretKeyButton = skEye;
 
   [self.credentialsGroup addRowViews:@[ akRow, skRow ]];
-  self.credentialsSection = [self makeSectionWithTitle:@"Credentials"
-                                             container:self.credentialsGroup];
+  self.credentialsSection =
+      MSTMakeSectionView(@"Credentials", self.credentialsGroup);
   [self.sectionsStack addArrangedSubview:self.credentialsSection];
   [self.credentialsSection.widthAnchor
       constraintEqualToAnchor:self.sectionsStack.widthAnchor]
@@ -825,41 +712,49 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   self.tokenField = tkField;
   self.showTokenButton = tkEye;
 
-  // Helper link row
   NSView *hintRow = [[NSView alloc] init];
   hintRow.translatesAutoresizingMaskIntoConstraints = NO;
   NSTextField *hintDesc = MSTMakeLabel(
       @"Generate a token from your S.EE developer dashboard.",
       [NSFont mst_captionFont], [NSColor secondaryLabelColor]);
+  hintDesc.maximumNumberOfLines = 2;
+  hintDesc.lineBreakMode = NSLineBreakByWordWrapping;
+  [hintDesc
+      setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
+                               forOrientation:NSLayoutConstraintOrientationHorizontal];
   [hintRow addSubview:hintDesc];
 
-  NSButton *devLink = [NSButton buttonWithTitle:@"Open s.ee/user/developers"
-                                         target:self
-                                         action:@selector(openSEEDeveloperPage:)];
-  devLink.translatesAutoresizingMaskIntoConstraints = NO;
-  devLink.bordered = NO;
-  devLink.attributedTitle = [[NSAttributedString alloc]
-      initWithString:devLink.title
-          attributes:@{
-            NSFontAttributeName :
-                [NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium],
-            NSForegroundColorAttributeName : [NSColor mst_accentColor],
-          }];
+  MSTLinkButton *devLink =
+      [MSTLinkButton linkWithTitle:@"Open s.ee/user/developers"
+                              font:[NSFont systemFontOfSize:11.5
+                                                     weight:NSFontWeightMedium]
+                             color:[NSColor mst_accentColor]
+                            target:self
+                            action:@selector(openSEEDeveloperPage:)];
+  [devLink
+      setContentCompressionResistancePriority:NSLayoutPriorityRequired
+                               forOrientation:NSLayoutConstraintOrientationHorizontal];
   [hintRow addSubview:devLink];
 
   [NSLayoutConstraint activateConstraints:@[
-    [hintRow.heightAnchor constraintEqualToConstant:40.0],
     [hintDesc.leadingAnchor constraintEqualToAnchor:hintRow.leadingAnchor
                                            constant:16.0],
-    [hintDesc.centerYAnchor constraintEqualToAnchor:hintRow.centerYAnchor],
+    [hintDesc.topAnchor constraintEqualToAnchor:hintRow.topAnchor
+                                       constant:11.0],
+    [hintDesc.bottomAnchor constraintEqualToAnchor:hintRow.bottomAnchor
+                                          constant:-11.0],
+    [hintDesc.trailingAnchor
+        constraintLessThanOrEqualToAnchor:devLink.leadingAnchor
+                                 constant:-12.0],
+
     [devLink.trailingAnchor constraintEqualToAnchor:hintRow.trailingAnchor
                                            constant:-14.0],
     [devLink.centerYAnchor constraintEqualToAnchor:hintRow.centerYAnchor],
   ]];
 
   [self.seeTokenGroup addRowViews:@[ tkRow, hintRow ]];
-  self.seeTokenSection = [self makeSectionWithTitle:@"Authentication"
-                                          container:self.seeTokenGroup];
+  self.seeTokenSection =
+      MSTMakeSectionView(@"Authentication", self.seeTokenGroup);
   [self.sectionsStack addArrangedSubview:self.seeTokenSection];
   [self.seeTokenSection.widthAnchor
       constraintEqualToAnchor:self.sectionsStack.widthAnchor]
@@ -869,7 +764,6 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
 - (void)buildDeliverySection {
   self.deliveryGroup = [[MSTGroupedContainerView alloc] init];
 
-  // ACL
   self.aclPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
   [self.aclPopup addItemWithTitle:@"Private"];
   self.aclPopup.lastItem.representedObject = @"private";
@@ -883,21 +777,23 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   self.aclPopup.action = @selector(fieldControlDidChange:);
   NSView *aclRow = [self makeFieldRowWithLabel:@"ACL" control:self.aclPopup];
 
-  // URL Prefix / Custom Domain
   self.urlPrefixField =
       [self makeTextFieldWithPlaceholder:@"cdn.example.com (optional)"
                               monospaced:YES];
   NSView *urlPrefixRow = [self makeFieldRowWithLabel:@"URL Prefix"
                                              control:self.urlPrefixField];
 
-  // Use HTTPS switch row
+  // Use HTTPS switch row (auto-sizing, safe trailing constraints)
   NSView *httpsRow = [[NSView alloc] init];
   httpsRow.translatesAutoresizingMaskIntoConstraints = NO;
   NSTextField *httpsLabel =
       MSTMakeLabel(@"Use HTTPS", [NSFont mst_bodyFont], [NSColor labelColor]);
   NSTextField *httpsSub =
-      MSTMakeLabel(@"Serve uploaded URLs over TLS", [NSFont mst_captionFont],
+      MSTMakeLabel(@"Serve uploaded URLs over TLS.", [NSFont mst_captionFont],
                    [NSColor secondaryLabelColor]);
+  httpsSub.maximumNumberOfLines = 2;
+  httpsSub.lineBreakMode = NSLineBreakByWordWrapping;
+
   self.useHTTPSSwitch = [[NSSwitch alloc] init];
   self.useHTTPSSwitch.translatesAutoresizingMaskIntoConstraints = NO;
   self.useHTTPSSwitch.controlSize = NSControlSizeSmall;
@@ -910,14 +806,23 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   [httpsRow addSubview:self.useHTTPSSwitch];
 
   [NSLayoutConstraint activateConstraints:@[
-    [httpsRow.heightAnchor constraintEqualToConstant:52.0],
     [httpsLabel.leadingAnchor constraintEqualToAnchor:httpsRow.leadingAnchor
                                              constant:16.0],
     [httpsLabel.topAnchor constraintEqualToAnchor:httpsRow.topAnchor
-                                         constant:9.0],
+                                         constant:11.0],
+    [httpsLabel.trailingAnchor
+        constraintLessThanOrEqualToAnchor:self.useHTTPSSwitch.leadingAnchor
+                                 constant:-14.0],
+
     [httpsSub.leadingAnchor constraintEqualToAnchor:httpsLabel.leadingAnchor],
     [httpsSub.topAnchor constraintEqualToAnchor:httpsLabel.bottomAnchor
                                        constant:2.0],
+    [httpsSub.trailingAnchor
+        constraintLessThanOrEqualToAnchor:self.useHTTPSSwitch.leadingAnchor
+                                 constant:-14.0],
+    [httpsSub.bottomAnchor constraintEqualToAnchor:httpsRow.bottomAnchor
+                                          constant:-11.0],
+
     [self.useHTTPSSwitch.trailingAnchor
         constraintEqualToAnchor:httpsRow.trailingAnchor
                        constant:-16.0],
@@ -925,7 +830,7 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
         constraintEqualToAnchor:httpsRow.centerYAnchor],
   ]];
 
-  // Save Path + Clickable variable token chips
+  // Save Path + Clickable variable token chips + Live preview
   NSView *savePathRow = [[NSView alloc] init];
   savePathRow.translatesAutoresizingMaskIntoConstraints = NO;
 
@@ -969,12 +874,20 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   [savePathRow addSubview:tokenRow1];
   [savePathRow addSubview:tokenRow2];
 
+  self.savePathPreviewLabel =
+      MSTMakeLabel(@"",
+                   [NSFont monospacedSystemFontOfSize:10.5
+                                               weight:NSFontWeightRegular],
+                   [NSColor tertiaryLabelColor]);
+  self.savePathPreviewLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+  [savePathRow addSubview:self.savePathPreviewLabel];
+
   [NSLayoutConstraint activateConstraints:@[
     [spLabel.leadingAnchor constraintEqualToAnchor:savePathRow.leadingAnchor
                                           constant:16.0],
     [spLabel.topAnchor constraintEqualToAnchor:savePathRow.topAnchor
                                       constant:14.0],
-    [spLabel.widthAnchor constraintEqualToConstant:124.0],
+    [spLabel.widthAnchor constraintEqualToConstant:120.0],
 
     [self.saveKeyPathField.leadingAnchor
         constraintEqualToAnchor:spLabel.trailingAnchor
@@ -995,15 +908,24 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
         constraintEqualToAnchor:self.saveKeyPathField.leadingAnchor],
     [tokenRow2.topAnchor constraintEqualToAnchor:tokenRow1.bottomAnchor
                                         constant:5.0],
-    [tokenRow2.bottomAnchor constraintEqualToAnchor:savePathRow.bottomAnchor
-                                           constant:-12.0],
+
+    [self.savePathPreviewLabel.leadingAnchor
+        constraintEqualToAnchor:self.saveKeyPathField.leadingAnchor],
+    [self.savePathPreviewLabel.trailingAnchor
+        constraintEqualToAnchor:self.saveKeyPathField.trailingAnchor],
+    [self.savePathPreviewLabel.topAnchor
+        constraintEqualToAnchor:tokenRow2.bottomAnchor
+                       constant:8.0],
+    [self.savePathPreviewLabel.bottomAnchor
+        constraintEqualToAnchor:savePathRow.bottomAnchor
+                       constant:-12.0],
   ]];
 
   [self.deliveryGroup
       addRowViews:@[ aclRow, urlPrefixRow, httpsRow, savePathRow ]];
 
-  self.deliverySection = [self makeSectionWithTitle:@"Delivery & Path"
-                                          container:self.deliveryGroup];
+  self.deliverySection =
+      MSTMakeSectionView(@"Delivery & Path", self.deliveryGroup);
   [self.sectionsStack addArrangedSubview:self.deliverySection];
   [self.deliverySection.widthAnchor
       constraintEqualToAnchor:self.sectionsStack.widthAnchor]
@@ -1020,6 +942,11 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   [self updateRootVisibility];
   if (config) {
     [self loadConfigToUI];
+  } else {
+    self.headerTitle = @"Hosts";
+    self.headerSubtitle = @"";
+    self.hasUnsavedChanges = NO;
+    [self notifyToolbarStateChanged];
   }
 }
 
@@ -1034,7 +961,6 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
     return;
   }
 
-  // Reset visibility toggles back to masked when switching hosts
   if (self.showingAccessKey) {
     [self toggleAccessKeyVisibility:nil];
   }
@@ -1074,44 +1000,53 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
     }
   }
 
-  [self updateHeaderMetadata];
+  self.hasUnsavedChanges = NO;
   [self updateFieldVisibility];
   [self updateEndpointPlaceholder:self.config.providerType];
+  [self updateSavePathPreview];
   [self hideFeedbackBanner];
-  self.hasUnsavedChanges = NO;
-  self.saveButton.title = @"Save";
+  [self updateHeaderMetadata];
 
   [self.scrollView.documentView scrollPoint:NSZeroPoint];
 }
 
+- (void)updateSavePathPreview {
+  NSString *preview = MSTPreviewSaveKeyPath(self.saveKeyPathField.stringValue);
+  self.savePathPreviewLabel.stringValue =
+      [NSString stringWithFormat:@"Example: %@", preview];
+}
+
 - (void)updateHeaderMetadata {
   if (!self.config) {
+    self.headerTitle = @"Hosts";
+    self.headerSubtitle = @"";
+    [self notifyToolbarStateChanged];
     return;
   }
   MSTS3ProviderType provider =
       (MSTS3ProviderType)self.providerPopup.selectedItem.tag;
-  self.headerIconView.image =
-      [NSImage imageNamed:[MSTS3Region iconNameForProvider:provider]];
-
   NSString *displayName = self.nameField.stringValue.length > 0
                               ? self.nameField.stringValue
                               : @"Untitled Host";
-  self.headerTitleLabel.stringValue = displayName;
+  self.headerTitle = displayName;
 
   if (provider == MSTS3ProviderTypeSEE) {
-    self.headerSubtitleLabel.stringValue = @"S.EE File Hosting";
+    self.headerSubtitle = @"S.EE File Hosting";
   } else if (self.bucketField.stringValue.length > 0) {
-    self.headerSubtitleLabel.stringValue =
-        [NSString stringWithFormat:@"%@ (%@)",
-                                   self.bucketField.stringValue,
-                                   [MSTS3Region displayNameForProvider:provider]];
+    self.headerSubtitle = [NSString
+        stringWithFormat:@"%@ · %@", self.bucketField.stringValue,
+                         [MSTS3Region displayNameForProvider:provider]];
   } else {
-    self.headerSubtitleLabel.stringValue =
-        [MSTS3Region displayNameForProvider:provider];
+    self.headerSubtitle = [MSTS3Region displayNameForProvider:provider];
   }
+  [self notifyToolbarStateChanged];
+}
 
-  self.defaultBadgeView.hidden = !self.config.isDefault;
-  self.setDefaultButton.hidden = self.config.isDefault;
+- (void)notifyToolbarStateChanged {
+  if ([self.delegate respondsToSelector:@selector
+                     (configViewControllerDidUpdateToolbarState:)]) {
+    [self.delegate configViewControllerDidUpdateToolbarState:self];
+  }
 }
 
 - (void)updateRegionsForProvider:(MSTS3ProviderType)provider {
@@ -1176,6 +1111,9 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
                     currentField:(NSTextField *)current
                        makePlain:(BOOL)plain
                        eyeButton:(MSTIconButton *)eyeButton {
+  BOOL wasFocused =
+      (current.window.firstResponder == current.currentEditor &&
+       current.currentEditor != nil);
   NSString *value = current.stringValue ?: @"";
   NSString *placeholder = current.placeholderString ?: @"";
 
@@ -1184,6 +1122,8 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
   replacement.translatesAutoresizingMaskIntoConstraints = NO;
   replacement.bezelStyle = NSTextFieldRoundedBezel;
   replacement.font = [NSFont mst_monoFont];
+  replacement.cell.lineBreakMode = NSLineBreakByTruncatingTail;
+  replacement.cell.scrollable = YES;
   replacement.placeholderString = placeholder;
   replacement.stringValue = value;
   replacement.delegate = self;
@@ -1199,6 +1139,10 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
 
   eyeButton.image =
       MSTSymbolImage(plain ? @"eye.slash" : @"eye", 12.5, NSFontWeightMedium);
+
+  if (wasFocused) {
+    [replacement.window makeFirstResponder:replacement];
+  }
   return replacement;
 }
 
@@ -1237,8 +1181,8 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
       provider == MSTS3ProviderTypeCloudflareR2) {
     [self.regionPopup selectItemAtIndex:0];
   }
-  [self updateHeaderMetadata];
   [self markDirty];
+  [self updateHeaderMetadata];
 }
 
 - (void)fieldControlDidChange:(id)sender {
@@ -1246,14 +1190,19 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
 }
 
 - (void)controlTextDidChange:(NSNotification *)obj {
-  [self updateHeaderMetadata];
+  if (obj.object == self.saveKeyPathField) {
+    [self updateSavePathPreview];
+  }
   [self markDirty];
+  if (obj.object == self.nameField || obj.object == self.bucketField) {
+    [self updateHeaderMetadata];
+  }
 }
 
 - (void)markDirty {
   if (!self.hasUnsavedChanges) {
     self.hasUnsavedChanges = YES;
-    self.saveButton.title = @"Save";
+    [self notifyToolbarStateChanged];
   }
 }
 
@@ -1275,6 +1224,7 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
     self.saveKeyPathField.stringValue =
         [current stringByAppendingFormat:@"/%@", token];
   }
+  [self updateSavePathPreview];
   [self markDirty];
 }
 
@@ -1283,63 +1233,12 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
       openURL:[NSURL URLWithString:@"https://s.ee/user/developers"]];
 }
 
-- (void)setDefaultClicked:(id)sender {
-  if (self.config &&
-      [self.delegate respondsToSelector:@selector
-                     (configViewController:didRequestSetDefaultHost:)]) {
-    [self.delegate configViewController:self
-               didRequestSetDefaultHost:self.config];
-  }
-}
-
-- (void)showMoreActionsMenu:(NSView *)sender {
-  if (!self.config) {
-    return;
-  }
-  NSMenu *menu = [[NSMenu alloc] init];
-
-  NSMenuItem *dupItem =
-      [[NSMenuItem alloc] initWithTitle:@"Duplicate Host"
-                                 action:@selector(duplicateHostClicked:)
-                          keyEquivalent:@""];
-  dupItem.target = self;
-  dupItem.image = MSTSymbolImage(@"doc.on.doc", 13, NSFontWeightRegular);
-  [menu addItem:dupItem];
-
-  [menu addItem:[NSMenuItem separatorItem]];
-
-  NSMenuItem *delItem =
-      [[NSMenuItem alloc] initWithTitle:@"Delete Host…"
-                                 action:@selector(deleteHostClicked:)
-                          keyEquivalent:@""];
-  delItem.target = self;
-  delItem.image = MSTSymbolImage(@"trash", 13, NSFontWeightRegular);
-  [menu addItem:delItem];
-
-  [menu popUpMenuPositioningItem:nil
-                      atLocation:NSMakePoint(0, sender.bounds.size.height + 4)
-                          inView:sender];
-}
-
-- (void)duplicateHostClicked:(id)sender {
-  if (self.config &&
-      [self.delegate respondsToSelector:@selector
-                     (configViewController:didRequestDuplicateHost:)]) {
-    [self.delegate configViewController:self
-                didRequestDuplicateHost:self.config];
-  }
-}
-
-- (void)deleteHostClicked:(id)sender {
-  if (self.config &&
-      [self.delegate respondsToSelector:@selector
-                     (configViewController:didRequestDeleteHost:)]) {
-    [self.delegate configViewController:self didRequestDeleteHost:self.config];
-  }
-}
-
 - (void)saveCurrentConfig {
   [self saveConfig:nil];
+}
+
+- (void)validateCurrentConfig {
+  [self validateConfig:nil];
 }
 
 - (void)saveConfig:(id)sender {
@@ -1386,8 +1285,11 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
 }
 
 - (void)validateConfig:(id)sender {
-  self.validateButton.enabled = NO;
-  [self.validateSpinner startAnimation:nil];
+  if (self.isValidating) {
+    return;
+  }
+  self.isValidating = YES;
+  [self notifyToolbarStateChanged];
   [self showFeedbackMessage:@"Testing connection by uploading a 1×1 PNG…"
                      symbol:@"arrow.triangle.2.circlepath"
                       color:[NSColor mst_accentColor]
@@ -1440,8 +1342,8 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
           if (!strongSelf) {
             return;
           }
-          strongSelf.validateButton.enabled = YES;
-          [strongSelf.validateSpinner stopAnimation:nil];
+          strongSelf.isValidating = NO;
+          [strongSelf notifyToolbarStateChanged];
           if (error) {
             NSString *msg = error.localizedDescription ?: @"Unknown error";
             [strongSelf
@@ -1451,10 +1353,11 @@ static NSString *MSTStripWhitespaceAndNewlines(NSString *value) {
                               color:[NSColor mst_dangerColor]
                           autoClear:NO];
           } else {
-            [strongSelf showFeedbackMessage:@"Connection verified. Ready to upload."
-                                     symbol:@"checkmark.circle.fill"
-                                      color:[NSColor mst_successColor]
-                                  autoClear:YES];
+            [strongSelf
+                showFeedbackMessage:@"Connection verified. Ready to upload."
+                             symbol:@"checkmark.circle.fill"
+                              color:[NSColor mst_successColor]
+                          autoClear:YES];
           }
         });
       }];

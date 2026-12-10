@@ -85,6 +85,8 @@
       @"A native macOS menu bar uploader for S3-compatible storage and S.EE.",
       [NSFont mst_bodyFont], [NSColor secondaryLabelColor]);
   tagline.alignment = NSTextAlignmentCenter;
+  tagline.maximumNumberOfLines = 2;
+  tagline.lineBreakMode = NSLineBreakByWordWrapping;
 
   // Supported Providers Row
   NSArray<NSNumber *> *providers = @[
@@ -166,17 +168,12 @@
   footerStack.translatesAutoresizingMaskIntoConstraints = NO;
   [self.view addSubview:footerStack];
 
-  NSButton *upicLink =
-      [NSButton buttonWithTitle:@"Built upon the great work of uPic ❤️"
-                         target:self
-                         action:@selector(openUPic:)];
-  upicLink.bordered = NO;
-  upicLink.attributedTitle = [[NSAttributedString alloc]
-      initWithString:upicLink.title
-          attributes:@{
-            NSForegroundColorAttributeName : [NSColor secondaryLabelColor],
-            NSFontAttributeName : [NSFont mst_smallCaptionFont],
-          }];
+  MSTLinkButton *upicLink =
+      [MSTLinkButton linkWithTitle:@"Built upon the great work of uPic ❤️"
+                              font:[NSFont mst_smallCaptionFont]
+                             color:[NSColor secondaryLabelColor]
+                            target:self
+                            action:@selector(openUPic:)];
 
   NSTextField *madeInSF = MSTMakeLabel(@"Made with 💙 in SF",
                                        [NSFont mst_smallCaptionFont],
@@ -189,10 +186,26 @@
   [footerStack addArrangedSubview:madeInSF];
   [footerStack addArrangedSubview:copyright];
 
+  NSLayoutConstraint *centerY =
+      [rootStack.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor
+                                              constant:-24.0];
+  centerY.priority = NSLayoutPriorityDefaultHigh;
+
   [NSLayoutConstraint activateConstraints:@[
     [rootStack.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-    [rootStack.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor
-                                            constant:-28.0],
+    centerY,
+    [rootStack.topAnchor
+        constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor
+                                    constant:16.0],
+    [rootStack.leadingAnchor
+        constraintGreaterThanOrEqualToAnchor:self.view.leadingAnchor
+                                    constant:24.0],
+    [rootStack.trailingAnchor
+        constraintLessThanOrEqualToAnchor:self.view.trailingAnchor
+                                 constant:-24.0],
+    [rootStack.bottomAnchor
+        constraintLessThanOrEqualToAnchor:footerStack.topAnchor
+                                 constant:-16.0],
 
     [footerStack.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
     [footerStack.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor

@@ -73,22 +73,6 @@
 
 #pragma mark - UI Construction
 
-- (NSView *)makeSectionWithTitle:(NSString *)title
-                       container:(MSTGroupedContainerView *)container {
-  NSStackView *wrapper = [[NSStackView alloc] init];
-  wrapper.orientation = NSUserInterfaceLayoutOrientationVertical;
-  wrapper.alignment = NSLayoutAttributeLeading;
-  wrapper.spacing = 7.0;
-  wrapper.translatesAutoresizingMaskIntoConstraints = NO;
-
-  NSTextField *heading =
-      MSTMakeLabel(title, [NSFont mst_sectionTitleFont], [NSColor labelColor]);
-  [wrapper addArrangedSubview:heading];
-  [wrapper addArrangedSubview:container];
-  [container.widthAnchor constraintEqualToAnchor:wrapper.widthAnchor].active = YES;
-  return wrapper;
-}
-
 - (NSView *)makeSwitchRowWithTitle:(NSString *)title
                           subtitle:(NSString *)subtitle
                      switchControl:(NSSwitch *_Nonnull *_Nonnull)outSwitch
@@ -142,26 +126,14 @@
 }
 
 - (void)setupUI {
-  // Header
-  NSTextField *titleLabel =
-      MSTMakeLabel(@"General", [NSFont mst_pageTitleFont], [NSColor labelColor]);
-  [self.view addSubview:titleLabel];
-
-  NSTextField *subtitleLabel = MSTMakeLabel(
-      @"Startup behavior, link format, iCloud sync, image handling, and updates.",
-      [NSFont mst_captionFont], [NSColor secondaryLabelColor]);
-  [self.view addSubview:subtitleLabel];
-
-  MSTDividerView *headerDivider = [[MSTDividerView alloc] init];
-  [self.view addSubview:headerDivider];
-
-  // Scroll container
+  // Full-height scroll container (scrolls cleanly beneath unified toolbar)
   NSScrollView *scrollView = [[NSScrollView alloc] init];
   scrollView.translatesAutoresizingMaskIntoConstraints = NO;
   scrollView.drawsBackground = NO;
   scrollView.borderType = NSNoBorder;
   scrollView.hasVerticalScroller = YES;
   scrollView.autohidesScrollers = YES;
+  scrollView.automaticallyAdjustsContentInsets = YES;
 
   MSTFlippedView *docView = [[MSTFlippedView alloc] init];
   docView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -171,7 +143,7 @@
   NSStackView *stack = [[NSStackView alloc] init];
   stack.orientation = NSUserInterfaceLayoutOrientationVertical;
   stack.alignment = NSLayoutAttributeLeading;
-  stack.spacing = 16.0;
+  stack.spacing = 18.0;
   stack.translatesAutoresizingMaskIntoConstraints = NO;
   [docView addSubview:stack];
 
@@ -200,6 +172,11 @@
   self.finderStatusLabel = MSTMakeLabel(
       @"Checking status…", [NSFont mst_captionFont],
       [NSColor secondaryLabelColor]);
+  self.finderStatusLabel.maximumNumberOfLines = 2;
+  self.finderStatusLabel.lineBreakMode = NSLineBreakByWordWrapping;
+  [self.finderStatusLabel
+      setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
+                               forOrientation:NSLayoutConstraintOrientationHorizontal];
 
   NSButton *finderBtn =
       [NSButton buttonWithTitle:@"Extension Settings…"
@@ -207,6 +184,9 @@
                          action:@selector(openFinderSettings:)];
   finderBtn.translatesAutoresizingMaskIntoConstraints = NO;
   finderBtn.bezelStyle = NSBezelStyleRounded;
+  [finderBtn
+      setContentCompressionResistancePriority:NSLayoutPriorityRequired
+                               forOrientation:NSLayoutConstraintOrientationHorizontal];
 
   [finderRow addSubview:finderTitle];
   [finderRow addSubview:self.finderStatusDot];
@@ -218,11 +198,15 @@
                                               constant:16.0],
     [finderTitle.topAnchor constraintEqualToAnchor:finderRow.topAnchor
                                           constant:11.0],
+    [finderTitle.trailingAnchor
+        constraintLessThanOrEqualToAnchor:finderBtn.leadingAnchor
+                                 constant:-14.0],
 
     [self.finderStatusDot.leadingAnchor
         constraintEqualToAnchor:finderTitle.leadingAnchor],
-    [self.finderStatusDot.centerYAnchor
-        constraintEqualToAnchor:self.finderStatusLabel.centerYAnchor],
+    [self.finderStatusDot.topAnchor
+        constraintEqualToAnchor:self.finderStatusLabel.topAnchor
+                       constant:4.0],
     [self.finderStatusDot.widthAnchor constraintEqualToConstant:7.0],
     [self.finderStatusDot.heightAnchor constraintEqualToConstant:7.0],
 
@@ -232,6 +216,9 @@
     [self.finderStatusLabel.topAnchor
         constraintEqualToAnchor:finderTitle.bottomAnchor
                        constant:3.0],
+    [self.finderStatusLabel.trailingAnchor
+        constraintLessThanOrEqualToAnchor:finderBtn.leadingAnchor
+                                 constant:-14.0],
     [self.finderStatusLabel.bottomAnchor
         constraintEqualToAnchor:finderRow.bottomAnchor
                        constant:-11.0],
@@ -242,8 +229,8 @@
   ]];
 
   [startupGroup addRowViews:@[ loginRow, finderRow ]];
-  NSView *startupSec = [self makeSectionWithTitle:@"Startup & Integration"
-                                        container:startupGroup];
+  NSView *startupSec =
+      MSTMakeSectionView(@"Startup & Integration", startupGroup);
   [stack addArrangedSubview:startupSec];
   [startupSec.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
 
@@ -266,11 +253,14 @@
   MSTSurfaceView *previewBox = [[MSTSurfaceView alloc] init];
   previewBox.translatesAutoresizingMaskIntoConstraints = NO;
   previewBox.fillColor = [NSColor mst_pillBackgroundColor];
-  previewBox.cornerRadius = 6.0;
+  previewBox.borderColor = [NSColor mst_hairlineBorderColor];
+  previewBox.borderWidth = 1.0;
+  previewBox.cornerRadius = 7.0;
 
   self.formatPreviewLabel = MSTMakeLabel(
       @"", [NSFont mst_monoFont], [NSColor secondaryLabelColor]);
   self.formatPreviewLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+  self.formatPreviewLabel.selectable = YES;
   [previewBox addSubview:self.formatPreviewLabel];
 
   [outputRow addSubview:fmtTitle];
@@ -313,8 +303,7 @@
   ]];
 
   [outputGroup addRowView:outputRow];
-  NSView *outputSec = [self makeSectionWithTitle:@"Clipboard Output"
-                                       container:outputGroup];
+  NSView *outputSec = MSTMakeSectionView(@"Clipboard Output", outputGroup);
   [stack addArrangedSubview:outputSec];
   [outputSec.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
 
@@ -332,8 +321,7 @@
   self.lastSyncLabel = syncSub;
 
   [iCloudGroup addRowView:syncRow];
-  NSView *iCloudSec = [self makeSectionWithTitle:@"iCloud"
-                                       container:iCloudGroup];
+  NSView *iCloudSec = MSTMakeSectionView(@"iCloud", iCloudGroup);
   [stack addArrangedSubview:iCloudSec];
   [iCloudSec.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
 
@@ -371,6 +359,8 @@
       @"Off keeps original files untouched. Values 10–90% re-encode images "
       @"before upload.",
       [NSFont mst_smallCaptionFont], [NSColor secondaryLabelColor]);
+  compHelp.maximumNumberOfLines = 2;
+  compHelp.lineBreakMode = NSLineBreakByWordWrapping;
 
   [compRow addSubview:compTitle];
   [compRow addSubview:self.compressionBadge];
@@ -430,8 +420,7 @@
   self.removeEXIFSwitch = exifSwitch;
 
   [imageGroup addRowViews:@[ compRow, exifRow ]];
-  NSView *imageSec = [self makeSectionWithTitle:@"Image Processing"
-                                      container:imageGroup];
+  NSView *imageSec = MSTMakeSectionView(@"Image Processing", imageGroup);
   [stack addArrangedSubview:imageSec];
   [imageSec.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
 
@@ -448,6 +437,11 @@
   NSTextField *updatesSub = MSTMakeLabel(
       @"Mist checks for updates automatically every 6 hours.",
       [NSFont mst_captionFont], [NSColor secondaryLabelColor]);
+  updatesSub.maximumNumberOfLines = 2;
+  updatesSub.lineBreakMode = NSLineBreakByWordWrapping;
+  [updatesSub
+      setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
+                               forOrientation:NSLayoutConstraintOrientationHorizontal];
 
   NSButton *updatesBtn =
       [NSButton buttonWithTitle:@"Check for Updates…"
@@ -455,6 +449,9 @@
                          action:@selector(checkForUpdates:)];
   updatesBtn.translatesAutoresizingMaskIntoConstraints = NO;
   updatesBtn.bezelStyle = NSBezelStyleRounded;
+  [updatesBtn
+      setContentCompressionResistancePriority:NSLayoutPriorityRequired
+                               forOrientation:NSLayoutConstraintOrientationHorizontal];
 
   [updatesRow addSubview:updatesTitle];
   [updatesRow addSubview:updatesSub];
@@ -484,45 +481,21 @@
   ]];
 
   [updatesGroup addRowView:updatesRow];
-  NSView *updatesSec = [self makeSectionWithTitle:@"Updates"
-                                        container:updatesGroup];
+  NSView *updatesSec = MSTMakeSectionView(@"Updates", updatesGroup);
   [stack addArrangedSubview:updatesSec];
   [updatesSec.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
 
   [NSLayoutConstraint activateConstraints:@[
-    [titleLabel.topAnchor constraintEqualToAnchor:self.view.topAnchor
-                                         constant:22.0],
-    [titleLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor
-                                             constant:24.0],
-
-    [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor
-                                            constant:2.0],
-    [subtitleLabel.leadingAnchor
-        constraintEqualToAnchor:titleLabel.leadingAnchor],
-
-    [headerDivider.topAnchor constraintEqualToAnchor:subtitleLabel.bottomAnchor
-                                            constant:14.0],
-    [headerDivider.leadingAnchor
-        constraintEqualToAnchor:self.view.leadingAnchor],
-    [headerDivider.trailingAnchor
-        constraintEqualToAnchor:self.view.trailingAnchor],
-
-    [scrollView.topAnchor constraintEqualToAnchor:headerDivider.bottomAnchor],
+    [scrollView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
     [scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     [scrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
     [scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 
     [docView.widthAnchor
         constraintEqualToAnchor:scrollView.contentView.widthAnchor],
-
-    [stack.topAnchor constraintEqualToAnchor:docView.topAnchor constant:20.0],
-    [stack.leadingAnchor constraintEqualToAnchor:docView.leadingAnchor
-                                        constant:24.0],
-    [stack.trailingAnchor constraintEqualToAnchor:docView.trailingAnchor
-                                         constant:-24.0],
-    [stack.bottomAnchor constraintEqualToAnchor:docView.bottomAnchor
-                                       constant:-28.0],
   ]];
+
+  MSTPinCenteredContentView(stack, docView, 680.0, 24.0, 18.0, 28.0);
 }
 
 #pragma mark - Load State
@@ -641,10 +614,12 @@
   if (value == 0) {
     self.compressionLabel.stringValue = @"Off";
     self.compressionLabel.textColor = [NSColor secondaryLabelColor];
+    self.compressionBadge.fillColor = [NSColor mst_pillBackgroundColor];
   } else {
     self.compressionLabel.stringValue =
         [NSString stringWithFormat:@"%ld%%", (long)value];
     self.compressionLabel.textColor = [NSColor mst_accentColor];
+    self.compressionBadge.fillColor = [NSColor mst_accentSubtleFillColor];
   }
 }
 

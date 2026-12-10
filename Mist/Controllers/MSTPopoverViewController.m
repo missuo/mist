@@ -15,6 +15,73 @@
 #import "MSTUploadHistoryManager.h"
 #import <QuartzCore/QuartzCore.h>
 
+#pragma mark - Hoverable Host Switcher Button
+
+@interface MSTPopoverHostButton : NSButton
+@property(nonatomic, assign) BOOL hovered;
+@end
+
+@implementation MSTPopoverHostButton
+
+- (instancetype)initWithFrame:(NSRect)frameRect {
+  self = [super initWithFrame:frameRect];
+  if (self) {
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    self.bordered = NO;
+    self.imagePosition = NSImageLeading;
+    self.imageHugsTitle = YES;
+    self.wantsLayer = YES;
+    self.layer.cornerRadius = 6.0;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+  }
+  return self;
+}
+
+- (NSSize)intrinsicContentSize {
+  NSSize s = [super intrinsicContentSize];
+  return NSMakeSize(s.width + 12.0, MAX(s.height + 6.0, 26.0));
+}
+
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  for (NSTrackingArea *area in self.trackingAreas) {
+    [self removeTrackingArea:area];
+  }
+  NSTrackingArea *area = [[NSTrackingArea alloc]
+      initWithRect:NSZeroRect
+           options:(NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways |
+                    NSTrackingInVisibleRect)
+             owner:self
+          userInfo:nil];
+  [self addTrackingArea:area];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+  [super mouseEntered:event];
+  self.hovered = YES;
+  [self refreshHover];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+  [super mouseExited:event];
+  self.hovered = NO;
+  [self refreshHover];
+}
+
+- (void)refreshHover {
+  [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+    self.layer.backgroundColor =
+        self.hovered ? [NSColor mst_surfaceHoverColor].CGColor : nil;
+  }];
+}
+
+- (void)viewDidChangeEffectiveAppearance {
+  [super viewDidChangeEffectiveAppearance];
+  [self refreshHover];
+}
+
+@end
+
 #pragma mark - Tactile Drop Zone View
 
 @interface MSTPopoverDropZoneView : NSView
@@ -191,7 +258,7 @@
     NSString *sizeStr = MSTFormatFileSize(item.fileSize);
     NSString *subText = dateStr;
     if (item.hostName.length > 0 && dateStr.length > 0) {
-      subText = [NSString stringWithFormat:@"%@  %@", item.hostName, dateStr];
+      subText = [NSString stringWithFormat:@"%@ · %@", item.hostName, dateStr];
     } else if (item.hostName.length > 0) {
       subText = item.hostName;
     }
@@ -252,6 +319,9 @@
       [metaLabel.leadingAnchor constraintEqualToAnchor:nameLabel.leadingAnchor],
       [metaLabel.topAnchor constraintEqualToAnchor:nameLabel.bottomAnchor
                                           constant:2.0],
+      [metaLabel.trailingAnchor
+          constraintLessThanOrEqualToAnchor:_sizeLabel.leadingAnchor
+                                   constant:-8.0],
       [metaLabel.trailingAnchor
           constraintLessThanOrEqualToAnchor:_trailingIcon.leadingAnchor
                                    constant:-8.0],
@@ -355,7 +425,7 @@
 @property(nonatomic, strong) NSStackView *rootStack;
 
 // Header
-@property(nonatomic, strong) NSButton *hostPickerButton;
+@property(nonatomic, strong) MSTPopoverHostButton *hostPickerButton;
 @property(nonatomic, strong) MSTIconButton *prefsButton;
 @property(nonatomic, strong) MSTIconButton *quitButton;
 
@@ -437,27 +507,29 @@
   NSView *headerBar = [[NSView alloc] init];
   headerBar.translatesAutoresizingMaskIntoConstraints = NO;
 
-  self.hostPickerButton = [[NSButton alloc] init];
-  self.hostPickerButton.translatesAutoresizingMaskIntoConstraints = NO;
-  self.hostPickerButton.bordered = NO;
-  self.hostPickerButton.imagePosition = NSImageLeading;
-  self.hostPickerButton.imageHugsTitle = YES;
+  self.hostPickerButton = [[MSTPopoverHostButton alloc] initWithFrame:NSZeroRect];
   self.hostPickerButton.font =
       [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
   self.hostPickerButton.target = self;
   self.hostPickerButton.action = @selector(showHostSwitcherMenu:);
   [headerBar addSubview:self.hostPickerButton];
 
-  self.prefsButton = [MSTIconButton buttonWithSymbol:@"gearshape"
-                                           pointSize:13.5
-                                             tooltip:@"Preferences (⌘,)"
-                                              target:self
-                                              action:@selector(openPrefsClicked:)];
-  self.quitButton = [MSTIconButton buttonWithSymbol:@"power"
-                                          pointSize:13.5
-                                            tooltip:@"Quit Mist (⌘Q)"
-                                             target:self
-                                             action:@selector(quitClicked:)];
+  self.prefsButton =
+      [MSTIconButton buttonWithSymbol:@"gearshape"
+                            pointSize:14.0
+                               weight:NSFontWeightRegular
+                              tooltip:@"Preferences (⌘,)"
+                               target:self
+                               action:@selector(openPrefsClicked:)];
+
+  self.quitButton =
+      [MSTIconButton buttonWithSymbol:@"power"
+                            pointSize:14.0
+                               weight:NSFontWeightRegular
+                              tooltip:@"Quit Mist (⌘Q)"
+                               target:self
+                               action:@selector(quitClicked:)];
+
   [headerBar addSubview:self.prefsButton];
   [headerBar addSubview:self.quitButton];
 
@@ -465,7 +537,8 @@
     [headerBar.heightAnchor constraintEqualToConstant:28.0],
 
     [self.hostPickerButton.leadingAnchor
-        constraintEqualToAnchor:headerBar.leadingAnchor],
+        constraintEqualToAnchor:headerBar.leadingAnchor
+                       constant:-4.0],
     [self.hostPickerButton.centerYAnchor
         constraintEqualToAnchor:headerBar.centerYAnchor],
     [self.hostPickerButton.trailingAnchor
@@ -481,7 +554,7 @@
 
     [self.prefsButton.trailingAnchor
         constraintEqualToAnchor:self.quitButton.leadingAnchor
-                       constant:-2.0],
+                       constant:-4.0],
     [self.prefsButton.centerYAnchor
         constraintEqualToAnchor:headerBar.centerYAnchor],
     [self.prefsButton.widthAnchor constraintEqualToConstant:26.0],
@@ -690,18 +763,13 @@
       [NSColor secondaryLabelColor]);
   [recentHeader addSubview:recentTitle];
 
-  NSButton *showAllBtn = [NSButton buttonWithTitle:@"Show All"
-                                            target:self
-                                            action:@selector(showAllHistory:)];
-  showAllBtn.translatesAutoresizingMaskIntoConstraints = NO;
-  showAllBtn.bordered = NO;
-  showAllBtn.attributedTitle = [[NSAttributedString alloc]
-      initWithString:@"Show All"
-          attributes:@{
-            NSFontAttributeName :
-                [NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium],
-            NSForegroundColorAttributeName : [NSColor mst_accentColor],
-          }];
+  MSTLinkButton *showAllBtn =
+      [MSTLinkButton linkWithTitle:@"Show All"
+                              font:[NSFont systemFontOfSize:11.5
+                                                     weight:NSFontWeightMedium]
+                             color:[NSColor mst_accentColor]
+                            target:self
+                            action:@selector(showAllHistory:)];
   [recentHeader addSubview:showAllBtn];
 
   [NSLayoutConstraint activateConstraints:@[

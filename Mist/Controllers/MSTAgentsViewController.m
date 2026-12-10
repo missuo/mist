@@ -97,21 +97,6 @@ static NSString *MSTShellQuote(NSString *value) {
 
 #pragma mark - UI Construction
 
-- (NSView *)makeSectionWithTitle:(NSString *)title
-                       container:(MSTGroupedContainerView *)container {
-  NSStackView *wrapper = [[NSStackView alloc] init];
-  wrapper.orientation = NSUserInterfaceLayoutOrientationVertical;
-  wrapper.alignment = NSLayoutAttributeLeading;
-  wrapper.spacing = 7.0;
-  wrapper.translatesAutoresizingMaskIntoConstraints = NO;
-
-  [wrapper addArrangedSubview:MSTMakeLabel(title, [NSFont mst_sectionTitleFont],
-                                           [NSColor labelColor])];
-  [wrapper addArrangedSubview:container];
-  [container.widthAnchor constraintEqualToAnchor:wrapper.widthAnchor].active = YES;
-  return wrapper;
-}
-
 - (NSButton *)makeCopyButtonWithTitle:(NSString *)title key:(NSString *)key {
   NSButton *button = [NSButton buttonWithTitle:title
                                         target:self
@@ -230,7 +215,7 @@ static NSString *MSTShellQuote(NSString *value) {
   [box addSubview:prompt];
 
   NSButton *copy = [self makeCopyButtonWithTitle:@"Copy Prompt" key:@"prompt"];
-  copy.bezelColor = [NSColor controlAccentColor];
+  copy.bezelColor = [NSColor mst_accentColor];
   [row addSubview:copy];
 
   [NSLayoutConstraint activateConstraints:@[
@@ -255,24 +240,13 @@ static NSString *MSTShellQuote(NSString *value) {
 }
 
 - (void)setupUI {
-  NSTextField *titleLabel = MSTMakeLabel(@"AI Agents", [NSFont mst_pageTitleFont],
-                                         [NSColor labelColor]);
-  [self.view addSubview:titleLabel];
-
-  NSTextField *subtitleLabel = MSTMakeLabel(
-      @"Let Claude Code, Codex and other agents upload through your Mist hosts.",
-      [NSFont mst_captionFont], [NSColor secondaryLabelColor]);
-  [self.view addSubview:subtitleLabel];
-
-  MSTDividerView *headerDivider = [[MSTDividerView alloc] init];
-  [self.view addSubview:headerDivider];
-
   NSScrollView *scrollView = [[NSScrollView alloc] init];
   scrollView.translatesAutoresizingMaskIntoConstraints = NO;
   scrollView.drawsBackground = NO;
   scrollView.borderType = NSNoBorder;
   scrollView.hasVerticalScroller = YES;
   scrollView.autohidesScrollers = YES;
+  scrollView.automaticallyAdjustsContentInsets = YES;
 
   MSTFlippedView *docView = [[MSTFlippedView alloc] init];
   docView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -282,7 +256,7 @@ static NSString *MSTShellQuote(NSString *value) {
   NSStackView *stack = [[NSStackView alloc] init];
   stack.orientation = NSUserInterfaceLayoutOrientationVertical;
   stack.alignment = NSLayoutAttributeLeading;
-  stack.spacing = 16.0;
+  stack.spacing = 18.0;
   stack.translatesAutoresizingMaskIntoConstraints = NO;
   [docView addSubview:stack];
 
@@ -290,7 +264,7 @@ static NSString *MSTShellQuote(NSString *value) {
       ^(NSString *title, NSArray<NSView *> *rows) {
         MSTGroupedContainerView *group = [[MSTGroupedContainerView alloc] init];
         [group addRowViews:rows];
-        NSView *section = [self makeSectionWithTitle:title container:group];
+        NSView *section = MSTMakeSectionView(title, group);
         [stack addArrangedSubview:section];
         [section.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
       };
@@ -365,28 +339,15 @@ static NSString *MSTShellQuote(NSString *value) {
   addSection(@"Command Line", @[ cliRow, guideRow ]);
 
   [NSLayoutConstraint activateConstraints:@[
-    [titleLabel.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:22.0],
-    [titleLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:24.0],
-
-    [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2.0],
-    [subtitleLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
-
-    [headerDivider.topAnchor constraintEqualToAnchor:subtitleLabel.bottomAnchor constant:14.0],
-    [headerDivider.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-    [headerDivider.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-
-    [scrollView.topAnchor constraintEqualToAnchor:headerDivider.bottomAnchor],
+    [scrollView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
     [scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     [scrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
     [scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 
     [docView.widthAnchor constraintEqualToAnchor:scrollView.contentView.widthAnchor],
-
-    [stack.topAnchor constraintEqualToAnchor:docView.topAnchor constant:20.0],
-    [stack.leadingAnchor constraintEqualToAnchor:docView.leadingAnchor constant:24.0],
-    [stack.trailingAnchor constraintEqualToAnchor:docView.trailingAnchor constant:-24.0],
-    [stack.bottomAnchor constraintEqualToAnchor:docView.bottomAnchor constant:-28.0],
   ]];
+
+  MSTPinCenteredContentView(stack, docView, 680.0, 24.0, 18.0, 28.0);
 }
 
 #pragma mark - Command Line Status

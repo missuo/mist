@@ -26,12 +26,18 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
   MSTSidebarDestinationAbout
 };
 
+static NSToolbarItemIdentifier const MSTToolbarItemTest = @"MSTToolbarItemTest";
+static NSToolbarItemIdentifier const MSTToolbarItemSave = @"MSTToolbarItemSave";
+static NSToolbarItemIdentifier const MSTToolbarItemClearHistory =
+    @"MSTToolbarItemClearHistory";
+
 #pragma mark - Sidebar Navigation Button
 
 @interface MSTSidebarNavItemView : NSControl
 
 @property(nonatomic, copy) NSString *titleText;
 @property(nonatomic, copy) NSString *symbolName;
+@property(nonatomic, copy) NSString *selectedSymbolName;
 @property(nonatomic, copy, nullable) NSString *badgeText;
 @property(nonatomic, assign) BOOL selectedItem;
 @property(nonatomic, assign) BOOL hovered;
@@ -46,22 +52,23 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
 @implementation MSTSidebarNavItemView
 
 - (instancetype)initWithTitle:(NSString *)title
-                   symbolName:(NSString *)symbolName {
+                   symbolName:(NSString *)symbolName
+           selectedSymbolName:(NSString *)selectedSymbolName {
   self = [super initWithFrame:NSZeroRect];
   if (self) {
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.wantsLayer = YES;
     _titleText = [title copy];
     _symbolName = [symbolName copy];
+    _selectedSymbolName = [selectedSymbolName copy];
 
     _iconView = [[NSImageView alloc] init];
     _iconView.translatesAutoresizingMaskIntoConstraints = NO;
-    _iconView.image = MSTSymbolImage(symbolName, 14, NSFontWeightMedium);
-    _iconView.imageScaling = NSImageScaleProportionallyDown;
+    _iconView.imageScaling = NSImageScaleNone;
     [self addSubview:_iconView];
 
-    _titleLabel = MSTMakeLabel(title, [NSFont mst_rowTitleFont],
-                               [NSColor labelColor]);
+    _titleLabel =
+        MSTMakeLabel(title, [NSFont mst_rowTitleFont], [NSColor labelColor]);
     [self addSubview:_titleLabel];
 
     _badgeView = [[MSTSurfaceView alloc] init];
@@ -81,13 +88,14 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
       [self.heightAnchor constraintEqualToConstant:32.0],
 
       [_iconView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor
-                                              constant:10.0],
+                                              constant:9.0],
       [_iconView.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-      [_iconView.widthAnchor constraintEqualToConstant:18.0],
-      [_iconView.heightAnchor constraintEqualToConstant:18.0],
+      [_iconView.widthAnchor constraintEqualToConstant:20.0],
+      [_iconView.heightAnchor constraintEqualToConstant:20.0],
 
-      [_titleLabel.leadingAnchor constraintEqualToAnchor:_iconView.trailingAnchor
-                                                constant:8.0],
+      [_titleLabel.leadingAnchor
+          constraintEqualToAnchor:_iconView.trailingAnchor
+                         constant:8.0],
       [_titleLabel.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
       [_titleLabel.trailingAnchor
           constraintLessThanOrEqualToAnchor:_badgeView.leadingAnchor
@@ -100,8 +108,9 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
 
       [_badgeLabel.leadingAnchor constraintEqualToAnchor:_badgeView.leadingAnchor
                                                 constant:6.0],
-      [_badgeLabel.trailingAnchor constraintEqualToAnchor:_badgeView.trailingAnchor
-                                                 constant:-6.0],
+      [_badgeLabel.trailingAnchor
+          constraintEqualToAnchor:_badgeView.trailingAnchor
+                         constant:-6.0],
       [_badgeLabel.centerYAnchor constraintEqualToAnchor:_badgeView.centerYAnchor],
     ]];
 
@@ -132,8 +141,8 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
   }
   NSTrackingArea *area = [[NSTrackingArea alloc]
       initWithRect:NSZeroRect
-           options:(NSTrackingMouseEnteredAndExited |
-                    NSTrackingActiveAlways | NSTrackingInVisibleRect)
+           options:(NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways |
+                    NSTrackingInVisibleRect)
              owner:self
           userInfo:nil];
   [self addTrackingArea:area];
@@ -159,17 +168,33 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
 - (void)refreshStyle {
   self.layer.cornerRadius = 7.0;
   self.layer.cornerCurve = kCACornerCurveContinuous;
+  [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+    if (self.selectedItem) {
+      self.layer.backgroundColor = [NSColor mst_accentSubtleFillColor].CGColor;
+    } else {
+      self.layer.backgroundColor =
+          self.hovered ? [NSColor mst_surfaceHoverColor].CGColor : nil;
+    }
+  }];
+
   if (self.selectedItem) {
-    self.layer.backgroundColor = [NSColor mst_accentSubtleFillColor].CGColor;
+    self.iconView.image =
+        MSTSymbolImage(self.selectedSymbolName, 14.0, NSFontWeightMedium);
     self.iconView.contentTintColor = [NSColor mst_accentColor];
     self.titleLabel.textColor = [NSColor mst_accentColor];
-    self.titleLabel.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
+    self.titleLabel.font =
+        [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
+    self.badgeView.fillColor = [NSColor mst_accentSubtleFillColor];
+    self.badgeLabel.textColor = [NSColor mst_accentColor];
   } else {
-    self.layer.backgroundColor =
-        self.hovered ? [NSColor mst_surfaceHoverColor].CGColor : nil;
-    self.iconView.contentTintColor = [NSColor secondaryLabelColor];
+    self.iconView.image =
+        MSTSymbolImage(self.symbolName, 14.0, NSFontWeightRegular);
+    self.iconView.contentTintColor =
+        self.hovered ? [NSColor labelColor] : [NSColor secondaryLabelColor];
     self.titleLabel.textColor = [NSColor labelColor];
     self.titleLabel.font = [NSFont mst_rowTitleFont];
+    self.badgeView.fillColor = [NSColor mst_pillBackgroundColor];
+    self.badgeLabel.textColor = [NSColor secondaryLabelColor];
   }
 }
 
@@ -183,15 +208,92 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
 #pragma mark - Host Table Row View
 
 @interface MSTSidebarHostRowView : NSTableRowView
+@property(nonatomic, assign) BOOL hovered;
 @end
 
 @implementation MSTSidebarHostRowView
+
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  for (NSTrackingArea *area in self.trackingAreas) {
+    [self removeTrackingArea:area];
+  }
+  NSTrackingArea *area = [[NSTrackingArea alloc]
+      initWithRect:NSZeroRect
+           options:(NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways |
+                    NSTrackingInVisibleRect)
+             owner:self
+          userInfo:nil];
+  [self addTrackingArea:area];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+  [super mouseEntered:event];
+  self.hovered = YES;
+  self.needsDisplay = YES;
+}
+
+- (void)mouseExited:(NSEvent *)event {
+  [super mouseExited:event];
+  self.hovered = NO;
+  self.needsDisplay = YES;
+}
+
+- (void)setSelected:(BOOL)selected {
+  [super setSelected:selected];
+  [self updateCellSelectionStyle];
+}
+
+- (void)didAddSubview:(NSView *)subview {
+  [super didAddSubview:subview];
+  [self updateCellSelectionStyle];
+}
+
+- (void)updateCellSelectionStyle {
+  for (NSView *sub in self.subviews) {
+    NSTextField *nameLabel = [sub viewWithTag:102];
+    if ([nameLabel isKindOfClass:[NSTextField class]]) {
+      nameLabel.textColor =
+          self.selected ? [NSColor mst_accentColor] : [NSColor labelColor];
+      nameLabel.font = self.selected
+                           ? [NSFont systemFontOfSize:13
+                                               weight:NSFontWeightSemibold]
+                           : [NSFont mst_rowTitleFont];
+    }
+  }
+}
+
+- (BOOL)isContextMenuTarget {
+  if ([self.superview isKindOfClass:[MSTTableView class]]) {
+    MSTTableView *tv = (MSTTableView *)self.superview;
+    NSInteger row = [tv rowForView:self];
+    return (row >= 0 && row == tv.contextMenuRow);
+  }
+  return NO;
+}
+
+- (void)drawBackgroundInRect:(NSRect)dirtyRect {
+  BOOL contextTarget = [self isContextMenuTarget];
+  if (!self.selected && (self.hovered || contextTarget)) {
+    NSRect pillRect = NSInsetRect(self.bounds, 10.0, 2.0);
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:pillRect
+                                                         xRadius:7.0
+                                                         yRadius:7.0];
+    [[NSColor mst_surfaceHoverColor] setFill];
+    [path fill];
+    if (contextTarget) {
+      path.lineWidth = 1.0;
+      [[NSColor mst_hairlineBorderColor] setStroke];
+      [path stroke];
+    }
+  }
+}
 
 - (void)drawSelectionInRect:(NSRect)dirtyRect {
   if (self.selectionHighlightStyle == NSTableViewSelectionHighlightStyleNone) {
     return;
   }
-  NSRect pillRect = NSInsetRect(self.bounds, 8.0, 2.0);
+  NSRect pillRect = NSInsetRect(self.bounds, 10.0, 2.0);
   NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:pillRect
                                                        xRadius:7.0
                                                        yRadius:7.0];
@@ -208,13 +310,23 @@ typedef NS_ENUM(NSInteger, MSTSidebarDestination) {
 #pragma mark - Preferences Window Controller
 
 @interface MSTPreferencesWindowController () <
-    NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate,
-    MSTS3ConfigViewControllerDelegate>
+    NSTableViewDataSource, NSTableViewDelegate,
+    NSToolbarDelegate, NSToolbarItemValidation,
+    MSTS3ConfigViewControllerDelegate, MSTHistoryViewControllerDelegate>
 
-@property(nonatomic, strong) NSVisualEffectView *sidebarView;
+@property(nonatomic, strong) NSSplitViewController *splitVC;
+@property(nonatomic, strong) NSViewController *sidebarVC;
+@property(nonatomic, strong) NSViewController *detailHostVC;
+@property(nonatomic, strong) NSSplitViewItem *sidebarItem;
+@property(nonatomic, strong) NSSplitViewItem *detailItem;
+
+@property(nonatomic, strong) NSView *sidebarView;
 @property(nonatomic, strong) MSTSurfaceView *detailContainer;
 
-@property(nonatomic, strong) NSTableView *hostsTableView;
+@property(nonatomic, strong) NSToolbar *toolbar;
+@property(nonatomic, copy) NSArray<NSToolbarItemIdentifier> *activeToolbarIds;
+
+@property(nonatomic, strong) MSTTableView *hostsTableView;
 @property(nonatomic, strong) NSScrollView *hostsScrollView;
 @property(nonatomic, strong) MSTSidebarNavItemView *emptyHostNavItem;
 @property(nonatomic, strong) MSTIconButton *addHostButton;
@@ -255,25 +367,34 @@ static MSTPreferencesWindowController *_sharedController = nil;
       NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
       NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
       NSWindowStyleMaskFullSizeContentView;
-  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 880, 640)
-                                                 styleMask:mask
-                                                   backing:NSBackingStoreBuffered
-                                                     defer:NO];
+  NSWindow *window =
+      [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 880, 640)
+                                  styleMask:mask
+                                    backing:NSBackingStoreBuffered
+                                      defer:NO];
   window.title = @"Mist";
-  window.titlebarAppearsTransparent = YES;
-  window.titleVisibility = NSWindowTitleHidden;
-  window.movableByWindowBackground = YES;
-  window.minSize = NSMakeSize(760, 520);
-  [window setFrameAutosaveName:@"MistPreferencesWindow"];
-  [window center];
+  window.toolbarStyle = NSWindowToolbarStyleUnified;
+  window.titleVisibility = NSWindowTitleVisible;
+  window.titlebarAppearsTransparent = NO;
+  window.movableByWindowBackground = NO;
+  window.minSize = NSMakeSize(780, 520);
 
   self = [super initWithWindow:window];
   if (self) {
+    _activeToolbarIds = @[ NSToolbarSidebarTrackingSeparatorItemIdentifier ];
     [self setupViewControllers];
-    [self setupLayout];
+    [self setupSplitViewAndToolbar];
     [self registerNotifications];
+
+    // Apply default size & autosave AFTER contentViewController is attached so
+    // the initial window dimensions aren't overridden by the VC's default frame.
+    [window setContentSize:NSMakeSize(880, 640)];
+    [window center];
+    [window setFrameAutosaveName:@"MistPreferencesWindow"];
+
     [self reloadHostsPreservingSelection:NO];
     [self updateHistoryBadge];
+    [self refreshWindowChrome];
   }
   return self;
 }
@@ -285,62 +406,61 @@ static MSTPreferencesWindowController *_sharedController = nil;
 - (void)setupViewControllers {
   self.configVC = [[MSTS3ConfigViewController alloc] init];
   self.configVC.delegate = self;
+
   self.historyVC = [[MSTHistoryViewController alloc] init];
+  self.historyVC.delegate = self;
+
   self.generalVC = [[MSTGeneralViewController alloc] init];
   self.agentsVC = [[MSTAgentsViewController alloc] init];
   self.aboutVC = [[MSTAboutViewController alloc] init];
 }
 
-- (void)setupLayout {
-  NSView *root = self.window.contentView;
-  root.wantsLayer = YES;
-
-  // Translucent macOS sidebar
-  self.sidebarView = [[NSVisualEffectView alloc] initWithFrame:NSZeroRect];
-  self.sidebarView.translatesAutoresizingMaskIntoConstraints = NO;
-  self.sidebarView.material = NSVisualEffectMaterialSidebar;
-  self.sidebarView.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-  self.sidebarView.state = NSVisualEffectStateFollowsWindowActiveState;
-  [root addSubview:self.sidebarView];
-
-  // Vertical hairline divider between sidebar and detail
-  MSTDividerView *vertDivider = [[MSTDividerView alloc] init];
-  vertDivider.dividerColor = [NSColor mst_hairlineBorderColor];
-  [root addSubview:vertDivider];
-
-  // Detail canvas
-  self.detailContainer = [[MSTSurfaceView alloc] initWithFrame:NSZeroRect];
-  self.detailContainer.translatesAutoresizingMaskIntoConstraints = NO;
-  self.detailContainer.fillColor = [NSColor mst_canvasBackgroundColor];
-  [root addSubview:self.detailContainer];
-
-  [NSLayoutConstraint activateConstraints:@[
-    [self.sidebarView.topAnchor constraintEqualToAnchor:root.topAnchor],
-    [self.sidebarView.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
-    [self.sidebarView.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
-    [self.sidebarView.widthAnchor constraintEqualToConstant:232.0],
-
-    [vertDivider.topAnchor constraintEqualToAnchor:root.topAnchor],
-    [vertDivider.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
-    [vertDivider.leadingAnchor
-        constraintEqualToAnchor:self.sidebarView.trailingAnchor],
-    [vertDivider.widthAnchor constraintEqualToConstant:1.0],
-
-    [self.detailContainer.topAnchor constraintEqualToAnchor:root.topAnchor],
-    [self.detailContainer.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
-    [self.detailContainer.leadingAnchor
-        constraintEqualToAnchor:vertDivider.trailingAnchor],
-    [self.detailContainer.trailingAnchor
-        constraintEqualToAnchor:root.trailingAnchor],
-  ]];
-
+- (void)setupSplitViewAndToolbar {
+  // Sidebar controller (native vibrancy / macOS 26 floating glass via NSSplitViewItem)
+  self.sidebarVC = [[NSViewController alloc] init];
+  self.sidebarView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 234, 640)];
+  self.sidebarVC.view = self.sidebarView;
   [self setupSidebarContents];
+
+  // Detail host controller
+  self.detailHostVC = [[NSViewController alloc] init];
+  self.detailContainer =
+      [[MSTSurfaceView alloc] initWithFrame:NSMakeRect(0, 0, 646, 640)];
+  self.detailContainer.fillColor = [NSColor mst_canvasBackgroundColor];
+  self.detailHostVC.view = self.detailContainer;
+
+  self.splitVC = [[NSSplitViewController alloc] init];
+  self.splitVC.view.frame = NSMakeRect(0, 0, 880, 640);
+
+  self.sidebarItem =
+      [NSSplitViewItem sidebarWithViewController:self.sidebarVC];
+  self.sidebarItem.canCollapse = NO;
+  self.sidebarItem.minimumThickness = 224.0;
+  self.sidebarItem.maximumThickness = 268.0;
+  self.sidebarItem.holdingPriority = NSLayoutPriorityDefaultHigh;
+  self.sidebarItem.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
+
+  self.detailItem =
+      [NSSplitViewItem splitViewItemWithViewController:self.detailHostVC];
+  self.detailItem.minimumThickness = 540.0;
+  self.detailItem.titlebarSeparatorStyle = NSTitlebarSeparatorStyleAutomatic;
+
+  self.splitVC.splitViewItems = @[ self.sidebarItem, self.detailItem ];
+  self.window.contentViewController = self.splitVC;
+
+  // Unified native toolbar
+  self.toolbar = [[NSToolbar alloc] initWithIdentifier:@"MistPreferencesToolbar"];
+  self.toolbar.delegate = self;
+  self.toolbar.displayMode = NSToolbarDisplayModeIconOnly;
+  self.toolbar.allowsUserCustomization = NO;
+  self.window.toolbar = self.toolbar;
 }
 
 - (void)setupSidebarContents {
-  // Hosts section header (sits cleanly below traffic lights)
+  // Hosts section header (pinned to safeAreaLayoutGuide below traffic lights)
   NSTextField *hostsHeader =
-      MSTMakeLabel(@"Hosts", [NSFont systemFontOfSize:11.5 weight:NSFontWeightSemibold],
+      MSTMakeLabel(@"Hosts",
+                   [NSFont systemFontOfSize:11.5 weight:NSFontWeightSemibold],
                    [NSColor secondaryLabelColor]);
   [self.sidebarView addSubview:hostsHeader];
 
@@ -361,11 +481,12 @@ static MSTPreferencesWindowController *_sharedController = nil;
   [self.sidebarView addSubview:self.hostsMoreButton];
 
   // Hosts source list table view
-  self.hostsTableView = [[NSTableView alloc] initWithFrame:NSZeroRect];
+  self.hostsTableView = [[MSTTableView alloc] initWithFrame:NSZeroRect];
   self.hostsTableView.delegate = self;
   self.hostsTableView.dataSource = self;
   self.hostsTableView.headerView = nil;
   self.hostsTableView.backgroundColor = [NSColor clearColor];
+  self.hostsTableView.style = NSTableViewStylePlain;
   self.hostsTableView.rowHeight = 46.0;
   self.hostsTableView.intercellSpacing = NSMakeSize(0, 2);
   self.hostsTableView.allowsEmptySelection = YES;
@@ -375,9 +496,10 @@ static MSTPreferencesWindowController *_sharedController = nil;
   hostCol.resizingMask = NSTableColumnAutoresizingMask;
   [self.hostsTableView addTableColumn:hostCol];
 
-  NSMenu *hostContextMenu = [[NSMenu alloc] init];
-  hostContextMenu.delegate = self;
-  self.hostsTableView.menu = hostContextMenu;
+  __weak typeof(self) weakSelf = self;
+  self.hostsTableView.contextMenuProvider = ^NSMenu *(NSInteger row) {
+    return [weakSelf contextMenuForHostAtRow:row];
+  };
 
   self.hostsScrollView = [[NSScrollView alloc] initWithFrame:NSZeroRect];
   self.hostsScrollView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -386,56 +508,63 @@ static MSTPreferencesWindowController *_sharedController = nil;
   self.hostsScrollView.borderType = NSNoBorder;
   self.hostsScrollView.hasVerticalScroller = YES;
   self.hostsScrollView.autohidesScrollers = YES;
+  self.hostsScrollView.automaticallyAdjustsContentInsets = NO;
   [self.sidebarView addSubview:self.hostsScrollView];
 
   // Empty prompt in sidebar when zero hosts
   self.emptyHostNavItem =
       [[MSTSidebarNavItemView alloc] initWithTitle:@"Add a Host"
-                                        symbolName:@"plus.circle"];
+                                        symbolName:@"plus.circle"
+                                selectedSymbolName:@"plus.circle.fill"];
   self.emptyHostNavItem.target = self;
   self.emptyHostNavItem.action = @selector(selectEmptyHostOnboarding:);
   self.emptyHostNavItem.hidden = YES;
   [self.sidebarView addSubview:self.emptyHostNavItem];
 
-  // Bottom separator + app navigation items
+  // Bottom separator + app navigation items (unified monochrome SF Symbols)
   MSTDividerView *bottomDivider = [[MSTDividerView alloc] init];
   [self.sidebarView addSubview:bottomDivider];
 
   self.historyNavItem =
       [[MSTSidebarNavItemView alloc] initWithTitle:@"History"
-                                        symbolName:@"clock.arrow.circlepath"];
+                                        symbolName:@"clock"
+                                selectedSymbolName:@"clock.fill"];
   self.historyNavItem.target = self;
   self.historyNavItem.action = @selector(selectHistoryNav:);
   [self.sidebarView addSubview:self.historyNavItem];
 
   self.generalNavItem =
       [[MSTSidebarNavItemView alloc] initWithTitle:@"General"
-                                        symbolName:@"slider.horizontal.3"];
+                                        symbolName:@"gearshape"
+                                selectedSymbolName:@"gearshape.fill"];
   self.generalNavItem.target = self;
   self.generalNavItem.action = @selector(selectGeneralNav:);
   [self.sidebarView addSubview:self.generalNavItem];
 
   self.agentsNavItem =
       [[MSTSidebarNavItemView alloc] initWithTitle:@"AI Agents"
-                                        symbolName:@"sparkles"];
+                                        symbolName:@"cpu"
+                                selectedSymbolName:@"cpu.fill"];
   self.agentsNavItem.target = self;
   self.agentsNavItem.action = @selector(selectAgentsNav:);
   [self.sidebarView addSubview:self.agentsNavItem];
 
   self.aboutNavItem =
       [[MSTSidebarNavItemView alloc] initWithTitle:@"About"
-                                        symbolName:@"info.circle"];
+                                        symbolName:@"info.circle"
+                                selectedSymbolName:@"info.circle.fill"];
   self.aboutNavItem.target = self;
   self.aboutNavItem.action = @selector(selectAboutNav:);
   [self.sidebarView addSubview:self.aboutNavItem];
 
   [NSLayoutConstraint activateConstraints:@[
-    // Hosts header row (below traffic lights)
-    [hostsHeader.topAnchor constraintEqualToAnchor:self.sidebarView.topAnchor
-                                          constant:52.0],
+    // Hosts header row sits cleanly below native traffic lights via safe area
+    [hostsHeader.topAnchor
+        constraintEqualToAnchor:self.sidebarView.safeAreaLayoutGuide.topAnchor
+                       constant:8.0],
     [hostsHeader.leadingAnchor
         constraintEqualToAnchor:self.sidebarView.leadingAnchor
-                       constant:16.0],
+                       constant:18.0],
 
     [self.hostsMoreButton.centerYAnchor
         constraintEqualToAnchor:hostsHeader.centerYAnchor],
@@ -478,10 +607,10 @@ static MSTPreferencesWindowController *_sharedController = nil;
     // Divider above app section
     [bottomDivider.leadingAnchor
         constraintEqualToAnchor:self.sidebarView.leadingAnchor
-                       constant:14.0],
+                       constant:16.0],
     [bottomDivider.trailingAnchor
         constraintEqualToAnchor:self.sidebarView.trailingAnchor
-                       constant:-14.0],
+                       constant:-16.0],
     [bottomDivider.bottomAnchor
         constraintEqualToAnchor:self.historyNavItem.topAnchor
                        constant:-10.0],
@@ -527,6 +656,211 @@ static MSTPreferencesWindowController *_sharedController = nil;
         constraintEqualToAnchor:self.sidebarView.bottomAnchor
                        constant:-14.0],
   ]];
+}
+
+#pragma mark - Unified Toolbar & Window Title
+
+- (void)refreshWindowChrome {
+  NSString *title = @"Mist";
+  NSString *subtitle = @"";
+  NSTitlebarSeparatorStyle separatorStyle = NSTitlebarSeparatorStyleAutomatic;
+  NSArray<NSToolbarItemIdentifier> *desiredIds =
+      @[ NSToolbarSidebarTrackingSeparatorItemIdentifier ];
+
+  switch (self.destination) {
+  case MSTSidebarDestinationHost: {
+    if (self.configVC.config) {
+      title = self.configVC.headerTitle.length > 0 ? self.configVC.headerTitle
+                                                   : @"Host";
+      subtitle = self.configVC.headerSubtitle ?: @"";
+      desiredIds = @[
+        NSToolbarSidebarTrackingSeparatorItemIdentifier,
+        NSToolbarFlexibleSpaceItemIdentifier,
+        MSTToolbarItemTest,
+        MSTToolbarItemSave,
+      ];
+    } else {
+      title = @"Hosts";
+      subtitle = @"";
+      separatorStyle = NSTitlebarSeparatorStyleNone;
+    }
+    break;
+  }
+  case MSTSidebarDestinationHistory: {
+    title = @"History";
+    subtitle = self.historyVC.summarySubtitle ?: @"";
+    desiredIds = @[
+      NSToolbarSidebarTrackingSeparatorItemIdentifier,
+      NSToolbarFlexibleSpaceItemIdentifier,
+      MSTToolbarItemClearHistory,
+    ];
+    break;
+  }
+  case MSTSidebarDestinationGeneral:
+    title = @"General";
+    subtitle = @"Startup, link format, iCloud sync, and image handling";
+    break;
+  case MSTSidebarDestinationAgents:
+    title = @"AI Agents";
+    subtitle = @"Connect Claude Code, Codex, and MCP clients";
+    break;
+  case MSTSidebarDestinationAbout:
+    title = @"About";
+    subtitle = @"";
+    separatorStyle = NSTitlebarSeparatorStyleNone;
+    break;
+  }
+
+  self.window.title = title;
+  self.window.subtitle = subtitle;
+  self.detailItem.titlebarSeparatorStyle = separatorStyle;
+
+  [self syncToolbarItemsToIdentifiers:desiredIds];
+  [self updateDynamicToolbarItemStates];
+}
+
+- (void)syncToolbarItemsToIdentifiers:
+    (NSArray<NSToolbarItemIdentifier> *)desiredIds {
+  if ([self.activeToolbarIds isEqualToArray:desiredIds]) {
+    return;
+  }
+  self.activeToolbarIds = [desiredIds copy];
+
+  // Keep NSToolbarSidebarTrackingSeparatorItemIdentifier anchored at index 0
+  // so the window title & sidebar divider never jitter when switching sections.
+  NSUInteger startIndex =
+      (self.toolbar.items.count > 0 &&
+       [self.toolbar.items[0].itemIdentifier
+           isEqualToString:NSToolbarSidebarTrackingSeparatorItemIdentifier] &&
+       desiredIds.count > 0 &&
+       [desiredIds[0]
+           isEqualToString:NSToolbarSidebarTrackingSeparatorItemIdentifier])
+          ? 1
+          : 0;
+
+  while (self.toolbar.items.count > startIndex) {
+    [self.toolbar removeItemAtIndex:(NSInteger)self.toolbar.items.count - 1];
+  }
+  for (NSUInteger i = startIndex; i < desiredIds.count; i++) {
+    [self.toolbar insertItemWithItemIdentifier:desiredIds[i]
+                                       atIndex:(NSInteger)i];
+  }
+}
+
+- (void)updateDynamicToolbarItemStates {
+  for (NSToolbarItem *item in self.toolbar.items) {
+    if ([item.itemIdentifier isEqualToString:MSTToolbarItemTest]) {
+      BOOL testing = self.configVC.isValidating;
+      item.title = testing ? @"Testing…" : @"Test";
+      item.enabled = !testing;
+    } else if ([item.itemIdentifier isEqualToString:MSTToolbarItemSave]) {
+      BOOL dirty = self.configVC.hasUnsavedChanges;
+      item.title = dirty ? @"Save •" : @"Save";
+      if ([item.view isKindOfClass:[NSButton class]]) {
+        ((NSButton *)item.view).title = item.title;
+      }
+    } else if ([item.itemIdentifier isEqualToString:MSTToolbarItemClearHistory]) {
+      item.enabled = self.historyVC.canClearHistory;
+    }
+  }
+}
+
+#pragma mark - NSToolbarDelegate
+
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:
+    (NSToolbar *)toolbar {
+  return self.activeToolbarIds;
+}
+
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:
+    (NSToolbar *)toolbar {
+  return @[
+    NSToolbarSidebarTrackingSeparatorItemIdentifier,
+    NSToolbarFlexibleSpaceItemIdentifier,
+    MSTToolbarItemTest,
+    MSTToolbarItemSave,
+    MSTToolbarItemClearHistory,
+  ];
+}
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+        itemForItemIdentifier:(NSToolbarItemIdentifier)itemIdentifier
+    willBeInsertedIntoToolbar:(BOOL)flag {
+  if ([itemIdentifier isEqualToString:MSTToolbarItemTest]) {
+    NSToolbarItem *item =
+        [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+    item.label = @"Test";
+    item.title = @"Test";
+    item.toolTip = @"Upload a 1×1 test image to verify credentials";
+    item.bordered = YES;
+    item.autovalidates = NO;
+    item.target = self;
+    item.action = @selector(toolbarTestClicked:);
+    return item;
+  }
+
+  if ([itemIdentifier isEqualToString:MSTToolbarItemSave]) {
+    NSToolbarItem *item =
+        [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+    item.label = @"Save";
+    item.toolTip = @"Save Host Settings (⌘S)";
+    item.autovalidates = NO;
+    if (@available(macOS 26.0, *)) {
+      item.title = @"Save";
+      item.bordered = YES;
+      item.style = NSToolbarItemStyleProminent;
+      item.backgroundTintColor = [NSColor mst_accentColor];
+      item.target = self;
+      item.action = @selector(toolbarSaveClicked:);
+    } else {
+      NSButton *btn = [NSButton buttonWithTitle:@"Save"
+                                         target:self
+                                         action:@selector(toolbarSaveClicked:)];
+      btn.bezelStyle = NSBezelStyleRounded;
+      btn.bezelColor = [NSColor mst_accentColor];
+      item.view = btn;
+    }
+    return item;
+  }
+
+  if ([itemIdentifier isEqualToString:MSTToolbarItemClearHistory]) {
+    NSToolbarItem *item =
+        [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+    item.label = @"Clear All";
+    item.title = @"Clear All";
+    item.toolTip = @"Clear all recorded upload history";
+    item.bordered = YES;
+    item.autovalidates = NO;
+    item.target = self;
+    item.action = @selector(toolbarClearHistoryClicked:);
+    return item;
+  }
+
+  return nil;
+}
+
+- (BOOL)validateToolbarItem:(NSToolbarItem *)item {
+  if ([item.itemIdentifier isEqualToString:MSTToolbarItemTest]) {
+    return !self.configVC.isValidating;
+  }
+  if ([item.itemIdentifier isEqualToString:MSTToolbarItemClearHistory]) {
+    return self.historyVC.canClearHistory;
+  }
+  return YES;
+}
+
+#pragma mark - Toolbar Actions
+
+- (void)toolbarTestClicked:(id)sender {
+  [self.configVC validateCurrentConfig];
+}
+
+- (void)toolbarSaveClicked:(id)sender {
+  [self.configVC saveCurrentConfig];
+}
+
+- (void)toolbarClearHistoryClicked:(id)sender {
+  [self.historyVC clearAllHistory:sender];
 }
 
 #pragma mark - Notifications
@@ -603,6 +937,11 @@ static MSTPreferencesWindowController *_sharedController = nil;
   [self switchToDestination:MSTSidebarDestinationHost host:newHost];
 }
 
+- (void)promptAddNewHost {
+  [self showWindow];
+  [self addHostClicked:self.addHostButton];
+}
+
 #pragma mark - Content Switching
 
 - (void)switchToDestination:(MSTSidebarDestination)destination
@@ -615,7 +954,8 @@ static MSTPreferencesWindowController *_sharedController = nil;
       (destination == MSTSidebarDestinationHistory);
   self.generalNavItem.selectedItem =
       (destination == MSTSidebarDestinationGeneral);
-  self.agentsNavItem.selectedItem = (destination == MSTSidebarDestinationAgents);
+  self.agentsNavItem.selectedItem =
+      (destination == MSTSidebarDestinationAgents);
   self.aboutNavItem.selectedItem = (destination == MSTSidebarDestinationAbout);
 
   NSViewController *targetVC = nil;
@@ -650,8 +990,12 @@ static MSTPreferencesWindowController *_sharedController = nil;
   }
 
   if (targetVC && targetVC != self.activeVC) {
-    [self.activeVC.view removeFromSuperview];
+    if (self.activeVC) {
+      [self.activeVC.view removeFromSuperview];
+      [self.activeVC removeFromParentViewController];
+    }
     self.activeVC = targetVC;
+    [self.detailHostVC addChildViewController:targetVC];
 
     NSView *v = targetVC.view;
     v.translatesAutoresizingMaskIntoConstraints = NO;
@@ -659,10 +1003,14 @@ static MSTPreferencesWindowController *_sharedController = nil;
     [NSLayoutConstraint activateConstraints:@[
       [v.topAnchor constraintEqualToAnchor:self.detailContainer.topAnchor],
       [v.bottomAnchor constraintEqualToAnchor:self.detailContainer.bottomAnchor],
-      [v.leadingAnchor constraintEqualToAnchor:self.detailContainer.leadingAnchor],
-      [v.trailingAnchor constraintEqualToAnchor:self.detailContainer.trailingAnchor],
+      [v.leadingAnchor
+          constraintEqualToAnchor:self.detailContainer.leadingAnchor],
+      [v.trailingAnchor
+          constraintEqualToAnchor:self.detailContainer.trailingAnchor],
     ]];
   }
+
+  [self refreshWindowChrome];
 }
 
 - (void)syncHostTableSelectionToIdentifier:(nullable NSString *)identifier {
@@ -708,7 +1056,8 @@ static MSTPreferencesWindowController *_sharedController = nil;
           hostConfigWithIdentifier:self.selectedHostIdentifier];
     }
     if (!target) {
-      target = [MSTConfigManager sharedManager].defaultHost ?: configs.firstObject;
+      target =
+          [MSTConfigManager sharedManager].defaultHost ?: configs.firstObject;
     }
     [self switchToDestination:MSTSidebarDestinationHost host:target];
   }
@@ -737,9 +1086,6 @@ static MSTPreferencesWindowController *_sharedController = nil;
 }
 
 - (void)addHostClicked:(id)sender {
-  // Show provider picker empty state if user clicks "+" while already on a host,
-  // or directly create a new host. Showing a compact popover menu of providers
-  // lets users pick AWS / R2 / S.EE / etc. in one crisp step.
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Add Host"];
   for (MSTS3ProviderType type = MSTS3ProviderTypeAmazonS3;
        type <= MSTS3ProviderTypeSEE; type++) {
@@ -755,7 +1101,8 @@ static MSTPreferencesWindowController *_sharedController = nil;
     item.image = icon;
     [menu addItem:item];
   }
-  NSView *anchor = [sender isKindOfClass:[NSView class]] ? sender : self.addHostButton;
+  NSView *anchor =
+      [sender isKindOfClass:[NSView class]] ? sender : self.addHostButton;
   [menu popUpMenuPositioningItem:nil
                       atLocation:NSMakePoint(0, anchor.bounds.size.height + 4)
                           inView:anchor];
@@ -767,18 +1114,22 @@ static MSTPreferencesWindowController *_sharedController = nil;
 
 - (void)showImportExportMenu:(NSView *)sender {
   NSMenu *menu = [[NSMenu alloc] init];
-  NSMenuItem *importItem = [[NSMenuItem alloc] initWithTitle:@"Import Configs…"
-                                                      action:@selector(importConfigs:)
-                                               keyEquivalent:@""];
+  NSMenuItem *importItem =
+      [[NSMenuItem alloc] initWithTitle:@"Import Configs…"
+                                 action:@selector(importConfigs:)
+                          keyEquivalent:@""];
   importItem.target = self;
-  importItem.image = MSTSymbolImage(@"square.and.arrow.down", 13, NSFontWeightRegular);
+  importItem.image =
+      MSTSymbolImage(@"square.and.arrow.down", 13, NSFontWeightRegular);
   [menu addItem:importItem];
 
-  NSMenuItem *exportItem = [[NSMenuItem alloc] initWithTitle:@"Export Configs…"
-                                                      action:@selector(exportConfigs:)
-                                               keyEquivalent:@""];
+  NSMenuItem *exportItem =
+      [[NSMenuItem alloc] initWithTitle:@"Export Configs…"
+                                 action:@selector(exportConfigs:)
+                          keyEquivalent:@""];
   exportItem.target = self;
-  exportItem.image = MSTSymbolImage(@"square.and.arrow.up", 13, NSFontWeightRegular);
+  exportItem.image =
+      MSTSymbolImage(@"square.and.arrow.up", 13, NSFontWeightRegular);
   exportItem.enabled = [MSTConfigManager sharedManager].hostConfigs.count > 0;
   [menu addItem:exportItem];
 
@@ -865,18 +1216,15 @@ static MSTPreferencesWindowController *_sharedController = nil;
 
 #pragma mark - Host Context Menu & CRUD
 
-- (void)menuNeedsUpdate:(NSMenu *)menu {
-  if (menu != self.hostsTableView.menu) {
-    return;
-  }
-  [menu removeAllItems];
-  NSInteger row = self.hostsTableView.clickedRow;
+- (nullable NSMenu *)contextMenuForHostAtRow:(NSInteger)row {
   NSArray<MSTS3HostConfig *> *configs =
       [MSTConfigManager sharedManager].hostConfigs;
   if (row < 0 || row >= (NSInteger)configs.count) {
-    return;
+    return nil;
   }
   MSTS3HostConfig *config = configs[(NSUInteger)row];
+  NSMenu *menu = [[NSMenu alloc] init];
+  menu.autoenablesItems = NO;
 
   NSMenuItem *defaultItem =
       [[NSMenuItem alloc] initWithTitle:@"Set as Default"
@@ -884,6 +1232,7 @@ static MSTPreferencesWindowController *_sharedController = nil;
                           keyEquivalent:@""];
   defaultItem.target = self;
   defaultItem.representedObject = config;
+  defaultItem.image = MSTSymbolImage(@"star", 13, NSFontWeightRegular);
   defaultItem.enabled = !config.isDefault;
   [menu addItem:defaultItem];
 
@@ -893,6 +1242,7 @@ static MSTPreferencesWindowController *_sharedController = nil;
                           keyEquivalent:@""];
   dupItem.target = self;
   dupItem.representedObject = config;
+  dupItem.image = MSTSymbolImage(@"doc.on.doc", 13, NSFontWeightRegular);
   [menu addItem:dupItem];
 
   [menu addItem:[NSMenuItem separatorItem]];
@@ -903,7 +1253,9 @@ static MSTPreferencesWindowController *_sharedController = nil;
                           keyEquivalent:@""];
   delItem.target = self;
   delItem.representedObject = config;
+  delItem.image = MSTSymbolImage(@"trash", 13, NSFontWeightRegular);
   [menu addItem:delItem];
+  return menu;
 }
 
 - (void)contextSetDefaultHost:(NSMenuItem *)item {
@@ -962,26 +1314,35 @@ static MSTPreferencesWindowController *_sharedController = nil;
                 }];
 }
 
-#pragma mark - MSTS3ConfigViewControllerDelegate
+#pragma mark - Child Controller Delegates
 
 - (void)configViewController:(NSViewController *)controller
     didRequestCreateHostWithProvider:(MSTS3ProviderType)provider {
   [self createNewHostWithProvider:provider];
 }
 
-- (void)configViewController:(NSViewController *)controller
-    didRequestSetDefaultHost:(MSTS3HostConfig *)config {
-  [self setDefaultHost:config];
+- (void)configViewControllerDidUpdateToolbarState:(NSViewController *)controller {
+  if (self.destination == MSTSidebarDestinationHost) {
+    [self refreshWindowChrome];
+  }
 }
 
-- (void)configViewController:(NSViewController *)controller
-     didRequestDuplicateHost:(MSTS3HostConfig *)config {
-  [self duplicateHost:config];
+- (void)historyViewControllerDidUpdateSummary:(NSViewController *)controller {
+  if (self.destination == MSTSidebarDestinationHistory) {
+    [self refreshWindowChrome];
+  }
 }
 
-- (void)configViewController:(NSViewController *)controller
-        didRequestDeleteHost:(MSTS3HostConfig *)config {
-  [self confirmAndDeleteHost:config];
+#pragma mark - Responder Actions (⌘S / ⌘N)
+
+- (void)saveDocument:(id)sender {
+  if (self.destination == MSTSidebarDestinationHost && self.configVC.config) {
+    [self.configVC saveCurrentConfig];
+  }
+}
+
+- (void)newDocument:(id)sender {
+  [self promptAddNewHost];
 }
 
 #pragma mark - NSTableViewDataSource & Delegate
@@ -1031,13 +1392,13 @@ static MSTPreferencesWindowController *_sharedController = nil;
     iconView.tag = 101;
     [iconTile addSubview:iconView];
 
-    NSTextField *nameLabel = MSTMakeLabel(
-        @"", [NSFont mst_rowTitleFont], [NSColor labelColor]);
+    NSTextField *nameLabel =
+        MSTMakeLabel(@"", [NSFont mst_rowTitleFont], [NSColor labelColor]);
     nameLabel.tag = 102;
     [cell addSubview:nameLabel];
 
-    NSTextField *subLabel = MSTMakeLabel(
-        @"", [NSFont mst_smallCaptionFont], [NSColor secondaryLabelColor]);
+    NSTextField *subLabel = MSTMakeLabel(@"", [NSFont mst_smallCaptionFont],
+                                         [NSColor secondaryLabelColor]);
     subLabel.tag = 103;
     [cell addSubview:subLabel];
 
@@ -1051,7 +1412,7 @@ static MSTPreferencesWindowController *_sharedController = nil;
 
     [NSLayoutConstraint activateConstraints:@[
       [iconTile.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor
-                                             constant:14.0],
+                                             constant:18.0],
       [iconTile.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
       [iconTile.widthAnchor constraintEqualToConstant:28.0],
       [iconTile.heightAnchor constraintEqualToConstant:28.0],
@@ -1072,10 +1433,10 @@ static MSTPreferencesWindowController *_sharedController = nil;
       [subLabel.topAnchor constraintEqualToAnchor:nameLabel.bottomAnchor
                                          constant:1.0],
       [subLabel.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor
-                                              constant:-14.0],
+                                              constant:-16.0],
 
       [starView.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor
-                                              constant:-15.0],
+                                              constant:-17.0],
       [starView.centerYAnchor constraintEqualToAnchor:nameLabel.centerYAnchor],
       [starView.widthAnchor constraintEqualToConstant:13.0],
       [starView.heightAnchor constraintEqualToConstant:13.0],
@@ -1091,6 +1452,16 @@ static MSTPreferencesWindowController *_sharedController = nil;
   iconView.image = [NSImage imageNamed:iconName];
   nameLabel.stringValue =
       config.name.length > 0 ? config.name : @"Untitled Host";
+
+  BOOL isSelectedRow =
+      (self.destination == MSTSidebarDestinationHost &&
+       [config.identifier isEqualToString:self.selectedHostIdentifier]);
+  nameLabel.textColor =
+      isSelectedRow ? [NSColor mst_accentColor] : [NSColor labelColor];
+  nameLabel.font = isSelectedRow
+                       ? [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold]
+                       : [NSFont mst_rowTitleFont];
+
   if (config.providerType == MSTS3ProviderTypeSEE) {
     subLabel.stringValue = @"S.EE";
   } else if (config.bucket.length > 0) {

@@ -273,6 +273,18 @@ static MSTAppDelegate *_shared = nil;
   appMenuItem.submenu = appMenu;
   [mainMenu addItem:appMenuItem];
 
+  // File menu (enables ⌘N and ⌘S in preferences window)
+  NSMenuItem *fileMenuItem = [[NSMenuItem alloc] init];
+  NSMenu *fileMenu = [[NSMenu alloc] initWithTitle:@"File"];
+  [fileMenu addItemWithTitle:@"New Host…"
+                      action:@selector(newDocument:)
+               keyEquivalent:@"n"];
+  [fileMenu addItemWithTitle:@"Save"
+                      action:@selector(saveDocument:)
+               keyEquivalent:@"s"];
+  fileMenuItem.submenu = fileMenu;
+  [mainMenu addItem:fileMenuItem];
+
   // Edit menu
   NSMenuItem *editMenuItem = [[NSMenuItem alloc] init];
   NSMenu *editMenu = [[NSMenu alloc] initWithTitle:@"Edit"];
@@ -407,7 +419,7 @@ static MSTAppDelegate *_shared = nil;
                                                    action:@selector(showUploadHistory)
                                             keyEquivalent:@""];
   history.target = self;
-  history.image = MSTMenuSymbol(@"clock.arrow.circlepath");
+  history.image = MSTMenuSymbol(@"clock");
   [self.quickContextMenu addItem:history];
 
   NSMenuItem *updates =

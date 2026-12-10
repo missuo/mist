@@ -13,9 +13,62 @@
 #pragma mark - History Table Row View
 
 @interface MSTHistoryTableRowView : NSTableRowView
+@property(nonatomic, assign) BOOL hovered;
 @end
 
 @implementation MSTHistoryTableRowView
+
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  for (NSTrackingArea *area in self.trackingAreas) {
+    [self removeTrackingArea:area];
+  }
+  NSTrackingArea *area = [[NSTrackingArea alloc]
+      initWithRect:NSZeroRect
+           options:(NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways |
+                    NSTrackingInVisibleRect)
+             owner:self
+          userInfo:nil];
+  [self addTrackingArea:area];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+  [super mouseEntered:event];
+  self.hovered = YES;
+  self.needsDisplay = YES;
+}
+
+- (void)mouseExited:(NSEvent *)event {
+  [super mouseExited:event];
+  self.hovered = NO;
+  self.needsDisplay = YES;
+}
+
+- (BOOL)isContextMenuTarget {
+  if ([self.superview isKindOfClass:[MSTTableView class]]) {
+    MSTTableView *tv = (MSTTableView *)self.superview;
+    NSInteger row = [tv rowForView:self];
+    return (row >= 0 && row == tv.contextMenuRow);
+  }
+  return NO;
+}
+
+- (void)drawBackgroundInRect:(NSRect)dirtyRect {
+  BOOL contextTarget = [self isContextMenuTarget];
+  if (!self.selected && (self.hovered || contextTarget)) {
+    NSRect rect = NSInsetRect(self.bounds, 6.0, 2.0);
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:rect
+                                                         xRadius:7.0
+                                                         yRadius:7.0];
+    [[NSColor mst_surfaceHoverColor] setFill];
+    [path fill];
+    if (contextTarget) {
+      path.lineWidth = 1.0;
+      [[NSColor mst_hairlineBorderColor] setStroke];
+      [path stroke];
+    }
+  }
+}
 
 - (void)drawSelectionInRect:(NSRect)dirtyRect {
   if (self.selectionHighlightStyle == NSTableViewSelectionHighlightStyleNone) {
@@ -30,6 +83,10 @@
 }
 
 - (void)drawSeparatorInRect:(NSRect)dirtyRect {
+  if (self.selected || self.nextRowSelected || self.hovered ||
+      [self isContextMenuTarget]) {
+    return;
+  }
   NSRect sep = NSMakeRect(66.0, self.bounds.size.height - 1.0,
                           self.bounds.size.width - 78.0, 1.0);
   [[NSColor mst_rowSeparatorColor] setFill];
@@ -116,13 +173,20 @@
         @"", [NSFont mst_tabularFontOfSize:11 weight:NSFontWeightRegular],
         [NSColor secondaryLabelColor]);
     _metaDateLabel.alignment = NSTextAlignmentRight;
-    [self addSubview:_metaDateLabel];
 
     _metaSizeLabel = MSTMakeLabel(
         @"", [NSFont mst_tabularFontOfSize:10.5 weight:NSFontWeightRegular],
         [NSColor tertiaryLabelColor]);
     _metaSizeLabel.alignment = NSTextAlignmentRight;
-    [self addSubview:_metaSizeLabel];
+
+    NSStackView *metaStack = [[NSStackView alloc] init];
+    metaStack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    metaStack.alignment = NSLayoutAttributeTrailing;
+    metaStack.spacing = 3.0;
+    metaStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [metaStack addArrangedSubview:_metaDateLabel];
+    [metaStack addArrangedSubview:_metaSizeLabel];
+    [self addSubview:metaStack];
 
     _linkCopyButton = [MSTIconButton buttonWithSymbol:@"doc.on.doc"
                                             pointSize:12.5
@@ -177,7 +241,7 @@
           constraintEqualToAnchor:_filenameLabel.centerYAnchor],
       [_hostPill.heightAnchor constraintEqualToConstant:17.0],
       [_hostPill.trailingAnchor
-          constraintLessThanOrEqualToAnchor:_metaDateLabel.leadingAnchor
+          constraintLessThanOrEqualToAnchor:metaStack.leadingAnchor
                                    constant:-12.0],
 
       [_hostPillLabel.leadingAnchor
@@ -194,7 +258,7 @@
       [_urlLabel.topAnchor constraintEqualToAnchor:_filenameLabel.bottomAnchor
                                           constant:3.0],
       [_urlLabel.trailingAnchor
-          constraintLessThanOrEqualToAnchor:_metaDateLabel.leadingAnchor
+          constraintLessThanOrEqualToAnchor:metaStack.leadingAnchor
                                    constant:-12.0],
 
       [_rowDeleteButton.trailingAnchor
@@ -219,18 +283,11 @@
       [_linkCopyButton.widthAnchor constraintEqualToConstant:26.0],
       [_linkCopyButton.heightAnchor constraintEqualToConstant:26.0],
 
-      [_metaDateLabel.trailingAnchor
+      [metaStack.trailingAnchor
           constraintEqualToAnchor:_linkCopyButton.leadingAnchor
                          constant:-12.0],
-      [_metaDateLabel.topAnchor constraintEqualToAnchor:self.topAnchor
-                                               constant:13.0],
-      [_metaDateLabel.widthAnchor constraintGreaterThanOrEqualToConstant:62.0],
-
-      [_metaSizeLabel.trailingAnchor
-          constraintEqualToAnchor:_metaDateLabel.trailingAnchor],
-      [_metaSizeLabel.topAnchor
-          constraintEqualToAnchor:_metaDateLabel.bottomAnchor
-                         constant:3.0],
+      [metaStack.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+      [metaStack.widthAnchor constraintGreaterThanOrEqualToConstant:66.0],
     ]];
   }
   return self;
@@ -245,14 +302,15 @@
                                         NSSearchFieldDelegate,
                                         NSMenuItemValidation>
 
-@property(nonatomic, strong) NSTextField *countSubtitleLabel;
-@property(nonatomic, strong) NSButton *clearButton;
+@property(nonatomic, copy, readwrite) NSString *summarySubtitle;
+@property(nonatomic, assign, readwrite) BOOL canClearHistory;
+
 @property(nonatomic, strong) NSSearchField *searchField;
 @property(nonatomic, strong) NSPopUpButton *hostFilterPopup;
 
 @property(nonatomic, strong) MSTSurfaceView *listContainer;
 @property(nonatomic, strong) NSScrollView *scrollView;
-@property(nonatomic, strong) NSTableView *tableView;
+@property(nonatomic, strong) MSTTableView *tableView;
 
 @property(nonatomic, strong) NSView *emptyStateView;
 @property(nonatomic, strong) NSImageView *emptyIconView;
@@ -295,23 +353,7 @@
 }
 
 - (void)setupUI {
-  // Header
-  NSTextField *titleLabel =
-      MSTMakeLabel(@"History", [NSFont mst_pageTitleFont], [NSColor labelColor]);
-  [self.view addSubview:titleLabel];
-
-  self.countSubtitleLabel = MSTMakeLabel(@"", [NSFont mst_captionFont],
-                                         [NSColor secondaryLabelColor]);
-  [self.view addSubview:self.countSubtitleLabel];
-
-  self.clearButton = [NSButton buttonWithTitle:@"Clear All"
-                                        target:self
-                                        action:@selector(clearAllHistory:)];
-  self.clearButton.translatesAutoresizingMaskIntoConstraints = NO;
-  self.clearButton.bezelStyle = NSBezelStyleRounded;
-  [self.view addSubview:self.clearButton];
-
-  // Search & Host Filter row
+  // Search & Host Filter row (pinned cleanly below unified toolbar)
   self.searchField = [[NSSearchField alloc] init];
   self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
   self.searchField.placeholderString = @"Search filename, URL, or host";
@@ -335,7 +377,7 @@
   self.listContainer.cornerRadius = 10.0;
   [self.view addSubview:self.listContainer];
 
-  self.tableView = [[NSTableView alloc] initWithFrame:NSZeroRect];
+  self.tableView = [[MSTTableView alloc] initWithFrame:NSZeroRect];
   self.tableView.dataSource = self;
   self.tableView.delegate = self;
   self.tableView.headerView = nil;
@@ -352,21 +394,10 @@
   col.resizingMask = NSTableColumnAutoresizingMask;
   [self.tableView addTableColumn:col];
 
-  NSMenu *ctx = [[NSMenu alloc] init];
-  [ctx addItemWithTitle:@"Copy Formatted Link"
-                 action:@selector(copyFormattedFromMenu:)
-          keyEquivalent:@""];
-  [ctx addItemWithTitle:@"Copy Raw URL"
-                 action:@selector(copyRawFromMenu:)
-          keyEquivalent:@""];
-  [ctx addItemWithTitle:@"Open in Browser"
-                 action:@selector(openInBrowserFromMenu:)
-          keyEquivalent:@""];
-  [ctx addItem:[NSMenuItem separatorItem]];
-  [ctx addItemWithTitle:@"Delete"
-                 action:@selector(deleteFromMenu:)
-          keyEquivalent:@""];
-  self.tableView.menu = ctx;
+  __weak typeof(self) weakSelf = self;
+  self.tableView.contextMenuProvider = ^NSMenu *(NSInteger row) {
+    return [weakSelf contextMenuForHistoryRow:row];
+  };
 
   self.scrollView = [[NSScrollView alloc] init];
   self.scrollView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -386,7 +417,7 @@
   self.emptyIconView = [[NSImageView alloc] init];
   self.emptyIconView.translatesAutoresizingMaskIntoConstraints = NO;
   self.emptyIconView.image =
-      MSTSymbolImage(@"clock.arrow.circlepath", 34, NSFontWeightLight);
+      MSTSymbolImage(@"clock", 34, NSFontWeightLight);
   self.emptyIconView.contentTintColor = [NSColor tertiaryLabelColor];
   [self.emptyStateView addSubview:self.emptyIconView];
 
@@ -409,9 +440,14 @@
   self.toastView.fillColor = [NSColor mst_surfaceColor];
   self.toastView.borderColor = [NSColor mst_hairlineBorderColor];
   self.toastView.borderWidth = 1.0;
-  self.toastView.cornerRadius = 14.0;
+  self.toastView.cornerRadius = 15.0;
   self.toastView.alphaValue = 0.0;
   self.toastView.hidden = YES;
+  self.toastView.shadow = [[NSShadow alloc] init];
+  self.toastView.layer.shadowColor = [NSColor blackColor].CGColor;
+  self.toastView.layer.shadowOpacity = 0.16;
+  self.toastView.layer.shadowRadius = 10.0;
+  self.toastView.layer.shadowOffset = NSMakeSize(0, -3);
 
   NSImageView *toastCheck = [[NSImageView alloc] init];
   toastCheck.translatesAutoresizingMaskIntoConstraints = NO;
@@ -427,29 +463,10 @@
   [self.view addSubview:self.toastView];
 
   [NSLayoutConstraint activateConstraints:@[
-    // Header
-    [titleLabel.topAnchor constraintEqualToAnchor:self.view.topAnchor
-                                         constant:22.0],
-    [titleLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor
-                                             constant:24.0],
-
-    [self.countSubtitleLabel.leadingAnchor
-        constraintEqualToAnchor:titleLabel.leadingAnchor],
-    [self.countSubtitleLabel.topAnchor
-        constraintEqualToAnchor:titleLabel.bottomAnchor
-                       constant:2.0],
-
-    [self.clearButton.trailingAnchor
-        constraintEqualToAnchor:self.view.trailingAnchor
-                       constant:-24.0],
-    [self.clearButton.centerYAnchor
-        constraintEqualToAnchor:titleLabel.centerYAnchor
-                       constant:4.0],
-
-    // Filter bar
+    // Filter bar pinned cleanly beneath unified toolbar
     [self.searchField.topAnchor
-        constraintEqualToAnchor:self.countSubtitleLabel.bottomAnchor
-                       constant:14.0],
+        constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor
+                       constant:12.0],
     [self.searchField.leadingAnchor
         constraintEqualToAnchor:self.view.leadingAnchor
                        constant:24.0],
@@ -627,18 +644,23 @@
 - (void)updateEmptyAndCounts {
   NSUInteger total = self.allItems.count;
   NSUInteger shown = self.filteredItems.count;
-  self.clearButton.enabled = (total > 0);
+  self.canClearHistory = (total > 0);
 
   if (total == 0) {
-    self.countSubtitleLabel.stringValue = @"No uploads recorded yet";
+    self.summarySubtitle = @"No uploads recorded yet";
   } else if (shown == total) {
-    self.countSubtitleLabel.stringValue =
+    self.summarySubtitle =
         [NSString stringWithFormat:@"%lu %@", (unsigned long)total,
                                    total == 1 ? @"upload" : @"uploads"];
   } else {
-    self.countSubtitleLabel.stringValue = [NSString
+    self.summarySubtitle = [NSString
         stringWithFormat:@"Showing %lu of %lu uploads", (unsigned long)shown,
                          (unsigned long)total];
+  }
+
+  if ([self.delegate respondsToSelector:@selector
+                     (historyViewControllerDidUpdateSummary:)]) {
+    [self.delegate historyViewControllerDidUpdateSummary:self];
   }
 
   BOOL isEmpty = (shown == 0);
@@ -647,7 +669,7 @@
 
   if (total == 0) {
     self.emptyIconView.image =
-        MSTSymbolImage(@"clock.arrow.circlepath", 34, NSFontWeightLight);
+        MSTSymbolImage(@"clock", 34, NSFontWeightLight);
     self.emptyTitleLabel.stringValue = @"No uploads yet";
     self.emptySubtitleLabel.stringValue =
         @"Drop a file on the menu bar icon or right-click in Finder to upload.";
@@ -675,14 +697,67 @@
 
 #pragma mark - Item Actions
 
+- (nullable NSMenu *)contextMenuForHistoryRow:(NSInteger)row {
+  if (row < 0 || row >= (NSInteger)self.filteredItems.count) {
+    return nil;
+  }
+  MSTUploadHistoryItem *item = self.filteredItems[(NSUInteger)row];
+  NSMenu *ctx = [[NSMenu alloc] init];
+
+  NSMenuItem *copyFmt =
+      [[NSMenuItem alloc] initWithTitle:@"Copy Formatted Link"
+                                 action:@selector(copyFormattedFromMenu:)
+                          keyEquivalent:@""];
+  copyFmt.target = self;
+  copyFmt.representedObject = item;
+  [ctx addItem:copyFmt];
+
+  NSMenuItem *copyRaw =
+      [[NSMenuItem alloc] initWithTitle:@"Copy Raw URL"
+                                 action:@selector(copyRawFromMenu:)
+                          keyEquivalent:@""];
+  copyRaw.target = self;
+  copyRaw.representedObject = item;
+  [ctx addItem:copyRaw];
+
+  NSMenuItem *openItem =
+      [[NSMenuItem alloc] initWithTitle:@"Open in Browser"
+                                 action:@selector(openInBrowserFromMenu:)
+                          keyEquivalent:@""];
+  openItem.target = self;
+  openItem.representedObject = item;
+  [ctx addItem:openItem];
+
+  [ctx addItem:[NSMenuItem separatorItem]];
+
+  NSMenuItem *delItem =
+      [[NSMenuItem alloc] initWithTitle:@"Delete"
+                                 action:@selector(deleteFromMenu:)
+                          keyEquivalent:@""];
+  delItem.target = self;
+  delItem.representedObject = item;
+  [ctx addItem:delItem];
+
+  return ctx;
+}
+
 - (nullable MSTUploadHistoryItem *)itemForSender:(id)sender {
+  if ([sender isKindOfClass:[NSMenuItem class]]) {
+    id obj = ((NSMenuItem *)sender).representedObject;
+    if ([obj isKindOfClass:[MSTUploadHistoryItem class]]) {
+      return obj;
+    }
+  }
   if ([sender isKindOfClass:[NSView class]]) {
     NSInteger row = [self.tableView rowForView:sender];
     if (row >= 0 && row < (NSInteger)self.filteredItems.count) {
       return self.filteredItems[(NSUInteger)row];
     }
   }
-  NSInteger row = self.tableView.clickedRow;
+  NSInteger row = self.tableView.contextMenuRow;
+  if (row < 0) {
+    row = self.tableView.clickedRow;
+  }
   if (row < 0) {
     row = self.tableView.selectedRow;
   }
@@ -741,7 +816,7 @@
 }
 
 - (void)copyFormattedFromMenu:(id)sender {
-  MSTUploadHistoryItem *item = [self itemForSender:nil];
+  MSTUploadHistoryItem *item = [self itemForSender:sender];
   if (item.url.length > 0) {
     NSString *formatted = [[MSTConfigManager sharedManager] formatURL:item.url];
     [self copyStringToPasteboard:formatted];
@@ -750,7 +825,7 @@
 }
 
 - (void)copyRawFromMenu:(id)sender {
-  MSTUploadHistoryItem *item = [self itemForSender:nil];
+  MSTUploadHistoryItem *item = [self itemForSender:sender];
   if (item.url.length > 0) {
     [self copyStringToPasteboard:item.url];
     [self showToast:@"Copied raw URL"];
@@ -758,11 +833,11 @@
 }
 
 - (void)openInBrowserFromMenu:(id)sender {
-  [self openButtonClicked:nil];
+  [self openButtonClicked:sender];
 }
 
 - (void)deleteFromMenu:(id)sender {
-  [self deleteButtonClicked:nil];
+  [self deleteButtonClicked:sender];
 }
 
 - (void)copy:(id)sender {
@@ -826,7 +901,13 @@
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
-  NSInteger row = self.tableView.clickedRow;
+  if ([menuItem.representedObject isKindOfClass:[MSTUploadHistoryItem class]]) {
+    return YES;
+  }
+  NSInteger row = self.tableView.contextMenuRow;
+  if (row < 0) {
+    row = self.tableView.clickedRow;
+  }
   if (row < 0) {
     row = self.tableView.selectedRow;
   }
@@ -861,9 +942,10 @@
 
     self.previewImageView = [[NSImageView alloc] init];
     self.previewImageView.translatesAutoresizingMaskIntoConstraints = NO;
-    self.previewImageView.imageScaling = NSImageScaleProportionallyUpOrDown;
+    self.previewImageView.imageScaling = NSImageScaleProportionallyDown;
     self.previewImageView.wantsLayer = YES;
     self.previewImageView.layer.cornerRadius = 6.0;
+    self.previewImageView.layer.cornerCurve = kCACornerCurveContinuous;
     self.previewImageView.layer.masksToBounds = YES;
     [container addSubview:self.previewImageView];
 
@@ -1005,6 +1087,10 @@
   }
 
   cell.itemIdentifier = item.identifier;
+  cell.linkCopyButton.image =
+      MSTSymbolImage(@"doc.on.doc", 12.5, NSFontWeightMedium);
+  cell.linkCopyButton.symbolTintColor = [NSColor secondaryLabelColor];
+  cell.linkCopyButton.contentTintColor = [NSColor secondaryLabelColor];
   cell.filenameLabel.stringValue = item.filename ?: @"Untitled";
   cell.urlLabel.stringValue = item.url ?: @"";
 

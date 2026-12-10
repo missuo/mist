@@ -1,6 +1,6 @@
 cask "mist" do
-  version "1.1.0"
-  sha256 "9a56b62e2aca7e3ccbfcc71120f46ad57bd500c4bd57da86bfb8ff926a64a2ee" # auto-updated by the release workflow
+  version "1.1.1"
+  sha256 "83d5dbe19ffc0d10079115f7b3ff0e4e6f8f4b243facd184093c644b0b8d8571" # auto-updated by the release workflow
 
   url "https://github.com/missuo/mist/releases/download/v#{version}/Mist-#{version}.zip"
   name "Mist"

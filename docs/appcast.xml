@@ -5,6 +5,29 @@
     <description>Most recent updates for Mist</description>
     <language>en</language>
     <item>
+      <title>Version 1.1.1</title>
+      <link>https://github.com/missuo/mist/releases/tag/v1.1.1</link>
+      <description><![CDATA[
+<h3>Added</h3>
+<ul>
+<li>Settings → AI Agents: a setup prompt you can copy into Claude Code, Codex, Cursor or any MCP-capable agent so it connects to Mist by itself, one-click commands and JSON for each client, and whether the <code>mist</code> command is installed.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>About shows the version alone. The build number shown after it was an internal value derived from the version (10100 for 1.1.0).</li>
+<li>Updated Sparkle, the update framework, to 2.10.1.</li>
+</ul>
+      ]]></description>
+      <sparkle:version>10101</sparkle:version>
+      <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 10 Dec 2026 06:14:09 GMT</pubDate>
+      <enclosure url="https://github.com/missuo/mist/releases/download/v1.1.1/Mist-1.1.1.zip"
+        sparkle:edSignature="HTAZ/cCmWKFhzv2ila56xfQM0rqj95J6+0aVEyy7b1+MBlYRaRZa7t2P2tIYGq+EFuF76UzTHacYiokhrWuTDQ=="
+        length="2915625"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.1.0</title>
       <link>https://github.com/missuo/mist/releases/tag/v1.1.0</link>
       <description><![CDATA[

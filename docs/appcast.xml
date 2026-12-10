@@ -5,6 +5,39 @@
     <description>Most recent updates for Mist</description>
     <language>en</language>
     <item>
+      <title>Version 1.1.0</title>
+      <link>https://github.com/missuo/mist/releases/tag/v1.1.0</link>
+      <description><![CDATA[
+<h3>Added</h3>
+<ul>
+<li><code>mist</code> command: upload files, standard input or the clipboard from the terminal and get the URLs printed (<code>mist upload</code>), with a choice of host, output format and JSON output. <code>mist hosts</code> and <code>mist history</code> list hosts and recent uploads. Homebrew installs the command; see docs/cli.md to link it manually.</li>
+<li>MCP server (<code>mist mcp</code>) so AI agents such as Claude Code can upload files and content through your Mist hosts.</li>
+<li>Uploads made from the command line or by agents appear in the History window right away, even while Mist is running.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>New app icon: three overlapping glass bubbles, built for the macOS 26 Liquid Glass look and its light, dark, clear and tinted icon styles.</li>
+<li>Redesigned menu bar: clicking the icon opens a popover where you can drop files, upload from the clipboard or disk, switch host and link format, and copy a recent upload with one click. The popover's power button quits Mist.</li>
+<li>Redesigned Settings: one window with a sidebar listing your hosts, plus History, General and About. Add, import and export hosts from the sidebar.</li>
+<li>"Check for Updates…" is now in Settings → General → Updates.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Compressing iPhone HDR photos (HEIC or JPEG with an HDR gain map) no longer leaves them washed out, with colors that look covered by a gray film. Mist now re-encodes the photo as it is stored and keeps its gain map and color profile.</li>
+<li>Compression no longer drops all but the first frame of animated GIFs; they upload unchanged.</li>
+<li>"Remove EXIF metadata" alone no longer re-encodes JPEGs: metadata is removed without touching the pixels, and the photo keeps its orientation.</li>
+</ul>
+      ]]></description>
+      <sparkle:version>10100</sparkle:version>
+      <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 10 Dec 2026 06:01:41 GMT</pubDate>
+      <enclosure url="https://github.com/missuo/mist/releases/download/v1.1.0/Mist-1.1.0.zip"
+        sparkle:edSignature="zSMllBZFcs0rJhhD81pdKV9Hq1+AfZ/RU6tJuFrWX7tep2yWlm+eUYUC6ROxGftftp7O3nr87nO92L2X5tdJCg=="
+        length="2928147"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.0.16</title>
       <link>https://github.com/missuo/mist/releases/tag/v1.0.16</link>
       <description><![CDATA[

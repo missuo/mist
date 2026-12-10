@@ -2,24 +2,22 @@
 //  MSTAboutViewController.m
 //  Mist
 //
-//  Created by Vincent Yang on 12/13/25.
-//
 
 #import "MSTAboutViewController.h"
+#import "MSTAppDelegate.h"
+#import "MSTDesignSystem.h"
 #import "MSTS3Region.h"
+#import <QuartzCore/QuartzCore.h>
+
+@interface MSTAboutViewController ()
+@property(nonatomic, strong) MSTPillButton *versionPill;
+@property(nonatomic, copy) NSString *versionDisplayString;
+@end
 
 @implementation MSTAboutViewController
 
-- (instancetype)init {
-  self = [super initWithNibName:nil bundle:nil];
-  if (self) {
-    self.preferredContentSize = NSMakeSize(680, 480);
-  }
-  return self;
-}
-
 - (void)loadView {
-  self.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 680, 480)];
+  self.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 620, 560)];
 }
 
 - (void)viewDidLoad {
@@ -27,52 +25,45 @@
   [self setupUI];
 }
 
-- (NSTextField *)addCenteredLabel:(NSString *)text
-                             font:(NSFont *)font
-                            color:(NSColor *)color
-                                y:(CGFloat)y
-                           height:(CGFloat)height {
-  NSTextField *label = [[NSTextField alloc]
-      initWithFrame:NSMakeRect(0, y, self.view.bounds.size.width, height)];
-  label.stringValue = text;
-  label.font = font;
-  label.textColor = color;
-  label.alignment = NSTextAlignmentCenter;
-  label.bezeled = NO;
-  label.drawsBackground = NO;
-  label.editable = NO;
-  label.selectable = NO;
-  [self.view addSubview:label];
-  return label;
-}
-
 - (void)setupUI {
-  CGFloat width = self.view.bounds.size.width;
-  CGFloat centerX = width / 2;
-  CGFloat y = self.view.bounds.size.height - 36;
+  NSStackView *rootStack = [[NSStackView alloc] init];
+  rootStack.orientation = NSUserInterfaceLayoutOrientationVertical;
+  rootStack.alignment = NSLayoutAttributeCenterX;
+  rootStack.spacing = 10.0;
+  rootStack.translatesAutoresizingMaskIntoConstraints = NO;
+  [self.view addSubview:rootStack];
 
-  // App Icon
-  y -= 96;
-  NSImageView *iconView =
-      [[NSImageView alloc] initWithFrame:NSMakeRect(centerX - 48, y, 96, 96)];
-  NSImage *icon = [NSImage imageNamed:@"AppIcon"];
-  if (!icon) {
-    icon = [NSApp applicationIconImage];
-  }
-  iconView.image = icon;
+  // App Icon with subtle native shadow
+  NSView *iconShadowHost = [[NSView alloc] init];
+  iconShadowHost.translatesAutoresizingMaskIntoConstraints = NO;
+  iconShadowHost.wantsLayer = YES;
+  iconShadowHost.layer.shadowColor = [NSColor blackColor].CGColor;
+  iconShadowHost.layer.shadowOpacity = 0.14;
+  iconShadowHost.layer.shadowRadius = 14.0;
+  iconShadowHost.layer.shadowOffset = NSMakeSize(0, -5);
+
+  NSImageView *iconView = [[NSImageView alloc] init];
+  iconView.translatesAutoresizingMaskIntoConstraints = NO;
+  iconView.image = [NSImage imageNamed:@"AppIcon"] ?: [NSApp applicationIconImage];
   iconView.imageScaling = NSImageScaleProportionallyUpOrDown;
-  [self.view addSubview:iconView];
+  [iconShadowHost addSubview:iconView];
+
+  [NSLayoutConstraint activateConstraints:@[
+    [iconShadowHost.widthAnchor constraintEqualToConstant:92.0],
+    [iconShadowHost.heightAnchor constraintEqualToConstant:92.0],
+    [iconView.topAnchor constraintEqualToAnchor:iconShadowHost.topAnchor],
+    [iconView.bottomAnchor constraintEqualToAnchor:iconShadowHost.bottomAnchor],
+    [iconView.leadingAnchor constraintEqualToAnchor:iconShadowHost.leadingAnchor],
+    [iconView.trailingAnchor
+        constraintEqualToAnchor:iconShadowHost.trailingAnchor],
+  ]];
 
   // App Name
-  y -= 10 + 34;
-  [self addCenteredLabel:@"Mist"
-                    font:[NSFont systemFontOfSize:26 weight:NSFontWeightBold]
-                   color:[NSColor labelColor]
-                       y:y
-                  height:34];
+  NSTextField *nameLabel = MSTMakeLabel(
+      @"Mist", [NSFont systemFontOfSize:24 weight:NSFontWeightSemibold],
+      [NSColor labelColor]);
 
-  // Version
-  y -= 2 + 18;
+  // Version pill (click to copy)
   NSString *version =
       [[NSBundle mainBundle]
           objectForInfoDictionaryKey:@"CFBundleShortVersionString"]
@@ -80,72 +71,103 @@
   NSString *build =
       [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"]
           ?: @"1";
-  [self addCenteredLabel:[NSString
-                             stringWithFormat:@"Version %@ (%@)", version, build]
-                    font:[NSFont systemFontOfSize:12]
-                   color:[NSColor secondaryLabelColor]
-                       y:y
-                  height:18];
+  self.versionDisplayString =
+      [NSString stringWithFormat:@"Version %@ (%@)", version, build];
 
-  // Description
-  y -= 12 + 20;
-  [self addCenteredLabel:@"A native macOS menu bar uploader for S3-compatible "
-                         @"storage and S.EE"
-                    font:[NSFont systemFontOfSize:13]
-                   color:[NSColor secondaryLabelColor]
-                       y:y
-                  height:20];
+  self.versionPill =
+      [MSTPillButton pillWithTitle:self.versionDisplayString
+                              font:[NSFont mst_tabularFontOfSize:11.5
+                                                          weight:NSFontWeightMedium]
+                            target:self
+                            action:@selector(copyVersion:)];
+  self.versionPill.toolTip = @"Click to copy version info";
 
-  // Supported providers
-  y -= 20 + 28;
+  // Tagline
+  NSTextField *tagline = MSTMakeLabel(
+      @"A native macOS menu bar uploader for S3-compatible storage and S.EE.",
+      [NSFont mst_bodyFont], [NSColor secondaryLabelColor]);
+  tagline.alignment = NSTextAlignmentCenter;
+
+  // Supported Providers Row
   NSArray<NSNumber *> *providers = @[
-    @(MSTS3ProviderTypeAmazonS3), @(MSTS3ProviderTypeWasabi),
-    @(MSTS3ProviderTypeCloudflareR2), @(MSTS3ProviderTypeBackblazeB2),
+    @(MSTS3ProviderTypeAmazonS3), @(MSTS3ProviderTypeCloudflareR2),
+    @(MSTS3ProviderTypeWasabi), @(MSTS3ProviderTypeBackblazeB2),
     @(MSTS3ProviderTypeMinIO), @(MSTS3ProviderTypeSEE)
   ];
-  CGFloat iconSize = 28;
-  CGFloat iconGap = 16;
-  CGFloat rowWidth =
-      providers.count * iconSize + (providers.count - 1) * iconGap;
-  CGFloat iconX = centerX - rowWidth / 2;
-  for (NSNumber *provider in providers) {
-    MSTS3ProviderType type = provider.integerValue;
-    NSImageView *providerIcon = [[NSImageView alloc]
-        initWithFrame:NSMakeRect(iconX, y, iconSize, iconSize)];
-    providerIcon.image =
-        [NSImage imageNamed:[MSTS3Region iconNameForProvider:type]];
-    providerIcon.imageScaling = NSImageScaleProportionallyUpOrDown;
-    providerIcon.toolTip = [MSTS3Region displayNameForProvider:type];
-    [self.view addSubview:providerIcon];
-    iconX += iconSize + iconGap;
+  NSStackView *providersRow = [[NSStackView alloc] init];
+  providersRow.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+  providersRow.spacing = 10.0;
+  for (NSNumber *num in providers) {
+    MSTS3ProviderType type = num.integerValue;
+    MSTSurfaceView *tile = [[MSTSurfaceView alloc] init];
+    tile.translatesAutoresizingMaskIntoConstraints = NO;
+    tile.fillColor = [NSColor mst_surfaceColor];
+    tile.borderColor = [NSColor mst_hairlineBorderColor];
+    tile.borderWidth = 1.0;
+    tile.cornerRadius = 9.0;
+    tile.toolTip = [MSTS3Region displayNameForProvider:type];
+
+    NSImageView *img = [[NSImageView alloc] init];
+    img.translatesAutoresizingMaskIntoConstraints = NO;
+    img.image = [NSImage imageNamed:[MSTS3Region iconNameForProvider:type]];
+    img.imageScaling = NSImageScaleProportionallyDown;
+    [tile addSubview:img];
+
+    [NSLayoutConstraint activateConstraints:@[
+      [tile.widthAnchor constraintEqualToConstant:40.0],
+      [tile.heightAnchor constraintEqualToConstant:40.0],
+      [img.centerXAnchor constraintEqualToAnchor:tile.centerXAnchor],
+      [img.centerYAnchor constraintEqualToAnchor:tile.centerYAnchor],
+      [img.widthAnchor constraintEqualToConstant:22.0],
+      [img.heightAnchor constraintEqualToConstant:22.0],
+    ]];
+    [providersRow addArrangedSubview:tile];
   }
 
-  // Website + GitHub buttons
-  y -= 24 + 24;
-  NSButton *websiteButton = [NSButton buttonWithTitle:@"Website"
-                                               target:self
-                                               action:@selector(openWebsite:)];
-  websiteButton.bezelStyle = NSBezelStyleRounded;
-  [websiteButton sizeToFit];
+  // Action Buttons
+  NSButton *websiteBtn = [NSButton buttonWithTitle:@"Website"
+                                            target:self
+                                            action:@selector(openWebsite:)];
+  websiteBtn.bezelStyle = NSBezelStyleRounded;
 
-  NSButton *githubButton = [NSButton buttonWithTitle:@"View on GitHub"
-                                              target:self
-                                              action:@selector(openGitHub:)];
-  githubButton.bezelStyle = NSBezelStyleRounded;
-  [githubButton sizeToFit];
+  NSButton *githubBtn = [NSButton buttonWithTitle:@"GitHub"
+                                           target:self
+                                           action:@selector(openGitHub:)];
+  githubBtn.bezelStyle = NSBezelStyleRounded;
 
-  CGFloat buttonGap = 12;
-  CGFloat buttonsWidth = websiteButton.frame.size.width + buttonGap +
-                         githubButton.frame.size.width;
-  [websiteButton setFrameOrigin:NSMakePoint(centerX - buttonsWidth / 2, y)];
-  [githubButton
-      setFrameOrigin:NSMakePoint(centerX - buttonsWidth / 2 +
-                                     websiteButton.frame.size.width + buttonGap,
-                                 y)];
-  [self.view addSubview:websiteButton];
-  [self.view addSubview:githubButton];
+  NSButton *updatesBtn =
+      [NSButton buttonWithTitle:@"Check for Updates"
+                         target:self
+                         action:@selector(checkForUpdates:)];
+  updatesBtn.bezelStyle = NSBezelStyleRounded;
 
-  // uPic acknowledgment — Mist started life as a uPic-inspired rewrite
+  NSStackView *buttonsRow = [[NSStackView alloc] init];
+  buttonsRow.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+  buttonsRow.spacing = 10.0;
+  [buttonsRow addArrangedSubview:websiteBtn];
+  [buttonsRow addArrangedSubview:githubBtn];
+  [buttonsRow addArrangedSubview:updatesBtn];
+
+  [rootStack addArrangedSubview:iconShadowHost];
+  [rootStack setCustomSpacing:12.0 afterView:iconShadowHost];
+  [rootStack addArrangedSubview:nameLabel];
+  [rootStack setCustomSpacing:6.0 afterView:nameLabel];
+  [rootStack addArrangedSubview:self.versionPill];
+  [rootStack setCustomSpacing:14.0 afterView:self.versionPill];
+  [rootStack addArrangedSubview:tagline];
+  [rootStack setCustomSpacing:22.0 afterView:tagline];
+  [rootStack addArrangedSubview:providersRow];
+  [rootStack setCustomSpacing:22.0 afterView:providersRow];
+  [rootStack addArrangedSubview:buttonsRow];
+
+  // Footer credits pinned at bottom
+  NSStackView *footerStack = [[NSStackView alloc] init];
+  footerStack.orientation = NSUserInterfaceLayoutOrientationVertical;
+  footerStack.alignment = NSLayoutAttributeCenterX;
+  footerStack.spacing = 4.0;
+  footerStack.translatesAutoresizingMaskIntoConstraints = NO;
+  [self.view addSubview:footerStack];
+
   NSButton *upicLink =
       [NSButton buttonWithTitle:@"Built upon the great work of uPic ❤️"
                          target:self
@@ -155,24 +177,48 @@
       initWithString:upicLink.title
           attributes:@{
             NSForegroundColorAttributeName : [NSColor secondaryLabelColor],
-            NSFontAttributeName : [NSFont systemFontOfSize:11],
+            NSFontAttributeName : [NSFont mst_smallCaptionFont],
           }];
-  [upicLink sizeToFit];
-  [upicLink setFrameOrigin:NSMakePoint(centerX - upicLink.frame.size.width / 2,
-                                       64)];
-  [self.view addSubview:upicLink];
 
-  // Credits (pinned at the bottom)
-  [self addCenteredLabel:@"Made with 💙 in SF"
-                    font:[NSFont systemFontOfSize:11]
-                   color:[NSColor tertiaryLabelColor]
-                       y:44
-                  height:16];
-  [self addCenteredLabel:@"© 2025 OwO Network, LLC"
-                    font:[NSFont systemFontOfSize:11]
-                   color:[NSColor tertiaryLabelColor]
-                       y:24
-                  height:16];
+  NSTextField *madeInSF = MSTMakeLabel(@"Made with 💙 in SF",
+                                       [NSFont mst_smallCaptionFont],
+                                       [NSColor tertiaryLabelColor]);
+  NSTextField *copyright = MSTMakeLabel(@"© 2025 OwO Network, LLC",
+                                        [NSFont mst_smallCaptionFont],
+                                        [NSColor tertiaryLabelColor]);
+
+  [footerStack addArrangedSubview:upicLink];
+  [footerStack addArrangedSubview:madeInSF];
+  [footerStack addArrangedSubview:copyright];
+
+  [NSLayoutConstraint activateConstraints:@[
+    [rootStack.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+    [rootStack.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor
+                                            constant:-28.0],
+
+    [footerStack.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+    [footerStack.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor
+                                             constant:-22.0],
+  ]];
+}
+
+#pragma mark - Actions
+
+- (void)copyVersion:(id)sender {
+  NSString *text =
+      [NSString stringWithFormat:@"Mist %@", self.versionDisplayString];
+  NSPasteboard *pb = [NSPasteboard generalPasteboard];
+  [pb clearContents];
+  [pb setString:text forType:NSPasteboardTypeString];
+
+  self.versionPill.title = @"Copied Version";
+  [self.versionPill setNeedsDisplay:YES];
+  dispatch_after(
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.4 * NSEC_PER_SEC)),
+      dispatch_get_main_queue(), ^{
+        self.versionPill.title = self.versionDisplayString;
+        [self.versionPill setNeedsDisplay:YES];
+      });
 }
 
 - (void)openWebsite:(id)sender {
@@ -183,6 +229,10 @@
 - (void)openGitHub:(id)sender {
   [[NSWorkspace sharedWorkspace]
       openURL:[NSURL URLWithString:@"https://github.com/missuo/Mist"]];
+}
+
+- (void)checkForUpdates:(id)sender {
+  [[MSTAppDelegate shared] checkForUpdates:sender];
 }
 
 - (void)openUPic:(id)sender {

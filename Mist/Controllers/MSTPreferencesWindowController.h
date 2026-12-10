@@ -2,9 +2,10 @@
 //  MSTPreferencesWindowController.h
 //  Mist
 //
-//  Created by Vincent Yang on 12/13/25.
+//  Unified sidebar window for managing hosts, history, general settings, and about.
 //
 
+#import "MSTS3Region.h"
 #import <Cocoa/Cocoa.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -15,6 +16,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)showWindow;
 - (void)showHistory;
+- (void)showGeneral;
+- (void)showAbout;
+- (void)showHostWithIdentifier:(NSString *)identifier;
+- (void)createNewHostWithProvider:(MSTS3ProviderType)provider;
 
 @end
 

@@ -5,6 +5,33 @@
     <description>Most recent updates for Mist</description>
     <language>en</language>
     <item>
+      <title>Version 1.1.2</title>
+      <link>https://github.com/missuo/mist/releases/tag/v1.1.2</link>
+      <description><![CDATA[
+<h3>Changed</h3>
+<ul>
+<li>Settings window now uses a native macOS split view sidebar and unified toolbar, fixing traffic light button placement and aligning titles, subtitles, and actions cleanly across macOS 14 through macOS 26+.</li>
+<li>Unified monochrome SF Symbol icons across the sidebar navigation (<code>History</code>, <code>General</code>, <code>AI Agents</code>, <code>About</code>), menu bar popover header, and quick context menu.</li>
+<li>Simplified the Host editor toolbar to keep only <strong>Test</strong> and <strong>Save</strong> (default host selection, duplicate, and delete stay in the sidebar list and its right-click menu).</li>
+<li>Host configuration now shows a live example preview under Save Path, keeps status banners pinned while scrolling, and adds <code>⌘N</code> / <code>⌘S</code> shortcuts via the File menu.</li>
+<li>Settings cards cap cleanly at a centered maximum width on wide windows, and popover host switcher, sidebar rows, and history rows now share consistent hover states.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Right-clicking a host in the sidebar or an entry in History no longer draws a sharp full-width rectangular border around the rounded row.</li>
+<li>Fixed Light/Dark appearance updates on hoverable buttons and sidebar items, text overlap in General's Finder Extension row and History metadata column, and secret field focus/scrolling when toggling visibility.</li>
+</ul>
+      ]]></description>
+      <sparkle:version>10102</sparkle:version>
+      <sparkle:shortVersionString>1.1.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 10 Dec 2026 08:09:50 GMT</pubDate>
+      <enclosure url="https://github.com/missuo/mist/releases/download/v1.1.2/Mist-1.1.2.zip"
+        sparkle:edSignature="8CdSfL+Gk9LhYNaNshcINv+Zikm1RSpHHhva5BHjH02fMpl5uRxTNGuYaHBTA3JFAJaUXOn6t2zrFy8qyvWODQ=="
+        length="2925772"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.1.1</title>
       <link>https://github.com/missuo/mist/releases/tag/v1.1.1</link>
       <description><![CDATA[

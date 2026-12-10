@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 env:
-  SPARKLE_VERSION: 2.9.4
+  SPARKLE_VERSION: 2.10.1
 
 jobs:
   build:

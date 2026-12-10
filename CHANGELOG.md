@@ -6,6 +6,21 @@ The release workflow embeds each release's section (matched by the `## <version>
 heading) into the Sparkle appcast, so it appears as formatted release notes in
 the in-app update dialog.
 
+## 1.1.2 - 2026-12-10
+
+### Changed
+
+- Settings window now uses a native macOS split view sidebar and unified toolbar, fixing traffic light button placement and aligning titles, subtitles, and actions cleanly across macOS 14 through macOS 26+.
+- Unified monochrome SF Symbol icons across the sidebar navigation (`History`, `General`, `AI Agents`, `About`), menu bar popover header, and quick context menu.
+- Simplified the Host editor toolbar to keep only **Test** and **Save** (default host selection, duplicate, and delete stay in the sidebar list and its right-click menu).
+- Host configuration now shows a live example preview under Save Path, keeps status banners pinned while scrolling, and adds `⌘N` / `⌘S` shortcuts via the File menu.
+- Settings cards cap cleanly at a centered maximum width on wide windows, and popover host switcher, sidebar rows, and history rows now share consistent hover states.
+
+### Fixed
+
+- Right-clicking a host in the sidebar or an entry in History no longer draws a sharp full-width rectangular border around the rounded row.
+- Fixed Light/Dark appearance updates on hoverable buttons and sidebar items, text overlap in General's Finder Extension row and History metadata column, and secret field focus/scrolling when toggling visibility.
+
 ## 1.1.1 - 2026-12-09
 
 ### Added
